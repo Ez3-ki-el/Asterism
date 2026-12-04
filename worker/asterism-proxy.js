@@ -5,6 +5,7 @@
      DISCOGS_TOKEN              : jeton personnel Discogs (Parametres > Developpeurs)
    Points d'entree, tous en GET :
      /sp/isrc?isrc=FRX202312345   titre Spotify portant cet ISRC : { track, name, artists: [{ id, name }] } ou { track: null }
+     /sp/upc?upc=3701478106993    album Spotify portant ce code UPC : { album, name, artists } ou { album: null }
      /sp/artist?q=Moldetek        artistes Spotify de ce nom (5 au plus) : { artists: [{ id, name, followers }] }
      /dg/<chemin Discogs>?...     relais vers api.discogs.com, limite a database/search, artists/ et releases/
    Seuls le site publie et le serveur local de test peuvent l'appeler (en-tete Origin). Les reponses sont gardees
@@ -57,6 +58,13 @@ async function handle(url, env, origin) {
     const d = await spotify(env, '/search?type=track&limit=1&q=' + encodeURIComponent('isrc:' + isrc));
     const t = d.tracks && d.tracks.items && d.tracks.items[0];
     return json(t ? { track: t.id, name: t.name, artists: t.artists.map(a => ({ id: a.id, name: a.name })) } : { track: null }, 200, origin, true);
+  }
+  if (p === '/sp/upc') {
+    const upc = (url.searchParams.get('upc') || '').replace(/\D/g, '');
+    if (upc.length < 8 || upc.length > 14) return json({ error: 'upc' }, 400, origin);
+    const d = await spotify(env, '/search?type=album&limit=1&q=' + encodeURIComponent('upc:' + upc));
+    const a = d.albums && d.albums.items && d.albums.items[0];
+    return json(a ? { album: a.id, name: a.name, artists: a.artists.map(x => ({ id: x.id, name: x.name })) } : { album: null }, 200, origin, true);
   }
   if (p === '/sp/artist') {
     const q = (url.searchParams.get('q') || '').slice(0, 100);

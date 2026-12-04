@@ -153,6 +153,7 @@ EN = {
   'Genres (MusicBrainz)': 'Genres (MusicBrainz)', 'Biographie (Wikipédia)': 'Biography (Wikipedia)',
   'Source : Wikipédia, licence CC BY-SA': 'Source: Wikipedia, CC BY-SA licence',
   'Glisser pour déplacer la fiche, double-clic pour la replacer': 'Drag to move the card, double-click to put it back',
+  'Copier pour Spotify les titres de la radio': 'Copy the radio tracks for Spotify',
   'Copier ces titres pour Spotify': 'Copy these tracks for Spotify', 'Copier pour Spotify': 'Copy for Spotify', 'Copier': 'Copy',
   'Recherche des titres sur Spotify : {i} sur {n}': 'Finding tracks on Spotify: {i} of {n}', 'Titres des artistes : {i} sur {n}': 'Artists\' tracks: {i} of {n}',
   '{n} titres prêts': '{n} tracks ready', '{n} titre prêt': '{n} track ready', '{m} introuvables': '{m} not found',

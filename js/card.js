@@ -336,7 +336,7 @@ function renderBio(n) {
    Rien n'est charge depuis Spotify tant que le visiteur ne demande pas a ecouter. */
 var spMode = false;
 try { spMode = localStorage.getItem('mg-spot') === '1'; } catch (e) { dbg('ignore', e); }
-var spApi = null, spApiP = null, spCtl = null, spUri = '', spPlaying = false, spArtist = null, spBig = false, spWantPlay = false, spLast = null;
+var spApi = null, spApiP = null, spCtl = null, spUri = '', spPlaying = false, spArtist = null, spBig = false, spWantPlay = false, spLast = null, spTitle = '';
 function wdSpIds(n) { return (n && n.wd && n.wd.ids.P1902 || []).filter(function (x) { return /^[A-Za-z0-9]{22}$/.test(x); }); }
 function spIds(n) {
   var ids = wdSpIds(n);
@@ -410,13 +410,15 @@ function syncDock() {
   var f = el('spdockhost').querySelector('iframe');
   if (f) f.style.height = spHeight() + 'px';
   el('spbig').textContent = T(spBig ? 'Réduire' : 'Agrandir');
-  el('spname').textContent = n ? n.name : '';
+  el('spname').textContent = n ? n.name + (spTitle ? ' · ' + spTitle : '') : '';
   el('spname').title = T('Ouvrir la fiche');
   el('sptour').hidden = !tour;
   if (tour) el('sptourn').textContent = T('Radio') + ' ' + (tour.i + 1) + '/' + tour.list.length;
+  el('sptcopy').hidden = !(tour && tour.played && tour.played.length);
+  el('sptcopy').textContent = T('Copier');
   document.body.style.setProperty('--spdockh', (on ? d.offsetHeight : 0) + 'px');
 }
-function mountSpotify(id, play) { mountSpotifyUri('spotify:artist:' + id, play); }
+function mountSpotify(id, play) { spTitle = ''; mountSpotifyUri('spotify:artist:' + id, play); }
 function mountSpotifyUri(uri, play) {
   spWantPlay = !!play;
   if (spCtl) {
@@ -439,7 +441,7 @@ function mountSpotifyUri(uri, play) {
         if (!d || (d.playingURI && d.playingURI !== spUri)) return;   /* reste de l'artiste precedent */
         var on = !d.isPaused && d.position > 0;
         if (on && !spPlaying && playing && !playing.paused) togglePause();
-        if (on !== spPlaying) { spPlaying = on; if (selected) { renderSpot(selected); renderTracks(selected); } }
+        if (on !== spPlaying) { spPlaying = on; if (selected) { renderSpot(selected); renderTracks(selected); renderDisc(selected); } }
         spTrackEnd(d);
       });
     });
@@ -529,9 +531,28 @@ function spResolve(n) {
     .then(function () { return hasSp(n) ? ensureSpotifyId(n) : null; })
     .catch(function (e) { dbg('spotify', e); return null; });
 }
+/* Radio en titres precis : le titre le plus ecoute chez Deezer, le meme chez Spotify (ISRC). Le lecteur d'un titre
+   s'arrete au bout, la fin est nette. Les titres joues sont gardes pour « Copier » (tour.played). */
+async function spTopTrack(n) {
+  var tracks = await loadTracks(n);
+  if (!tracks || n.tracksSrc !== 'deezer') return null;
+  for (var i = 0; i < Math.min(2, tracks.length); i++) {
+    if (!tracks[i].dzId) continue;
+    var id = await spTrackOf(tracks[i]);
+    if (id) return { t: tracks[i], id: id };
+  }
+  return null;
+}
+function spTourTrack(n, tk) {
+  if (playing) stopAudio();
+  if (tour) { tour.played = tour.played || []; if (tour.played.indexOf(tk.id) < 0) tour.played.push(tk.id); }
+  spArtist = n.id; spTitle = tk.t.title || ''; syncDock();
+  mountSpotifyUri('spotify:track:' + tk.id, true);
+  if (selected === n) { renderSpot(n); renderTracks(n); }
+}
 function spTourPlay(n, id) {
   if (playing) stopAudio();   /* l'extrait Deezer du voisin precedent */
-  spArtist = n.id; syncDock();
+  spArtist = n.id; spTitle = ''; syncDock();
   mountSpotify(id, true);
   if (selected === n) renderSpot(n);
 }
@@ -566,7 +587,7 @@ function spPlayTrack(n, i) {
     if (selected !== n) return;
     if (!id) { renderTracks(n); if (t.url) togglePlay(n, i); return; }   /* absent de Spotify : l'extrait Deezer */
     if (playing) stopAudio();
-    spArtist = n.id; syncDock();
+    spArtist = n.id; spTitle = t.title || ''; syncDock();
     mountSpotifyUri('spotify:track:' + id, true);
     renderSpot(n); renderTracks(n);
   });
@@ -594,6 +615,9 @@ async function spCopy(tracks) {
     var id = await spTrackOf(tracks[i]);
     if (id && ids.indexOf(id) < 0) ids.push(id); else if (!id) miss++;
   }
+  spOfferCopy(ids, miss);
+}
+function spOfferCopy(ids, miss) {
   if (!ids.length) { toast(T('Aucun de ces titres n’est sur Spotify.')); return; }
   var text = ids.map(function (x) { return 'https://open.spotify.com/track/' + x; }).join('\n');
   var msg = T(ids.length > 1 ? '{n} titres prêts' : '{n} titre prêt', { n: ids.length }) + (miss ? ' (' + T('{m} introuvables', { m: miss }) + ')' : '');
@@ -685,6 +709,7 @@ el('spbig').addEventListener('click', function () { spBig = !spBig; syncDock(); 
 el('spx').addEventListener('click', function () { if (tour) stopTour(); closeSpotify(); });
 el('sptprev').addEventListener('click', function () { tourGo(-1); });
 el('sptnext').addEventListener('click', function () { tourGo(1); });
+el('sptcopy').addEventListener('click', function () { if (tour && tour.played) spOfferCopy(tour.played.slice(), 0); });
 el('sptstop').addEventListener('click', function () { stopTour(); if (spCtl && spPlaying) { try { spCtl.pause(); } catch (e) { dbg('ignore', e); } } });
 el('spname').addEventListener('click', function () { var n = spArtist && byId.get(spArtist); if (n) select(n); });
 window.addEventListener('resize', function () { if (spArtist) syncDock(); });
@@ -769,6 +794,7 @@ function renderTracks(n) {
   if (ol.hidden) return;
   var spt = spTracksOn(n);
   n.tracks.slice(0, topN).forEach(function (t, i) {
+    if (spt && t.dzId && t.sp === undefined) { var cs = cacheGet('spt', t.dzId); if (cs !== undefined) t.sp = cs; }
     var li = document.createElement('li');
     var spOn = spt && t.sp && spUri === 'spotify:track:' + t.sp;
     var on = spt ? spOn : (playing && playing.id === n.id && playing.idx === i);
@@ -898,10 +924,12 @@ function startTour(origin) {
 }
 function stopTour(msg) {
   if (!tour) return;
+  var played = tour.played || [];
   tour = null;
   updateNow();
   syncDock();
-  if (msg) toast(msg);
+  if (msg && played.length) toast(msg, T('Copier pour Spotify'), function () { spOfferCopy(played, 0); }, 15000);
+  else if (msg) toast(msg);
 }
 async function tourGo(step) {
   if (!tour) return;
@@ -917,6 +945,9 @@ async function tourGo(step) {
     renderTour();
     /* Mode Spotify : un titre entier dans le lecteur Spotify ; sans profil Spotify, l'extrait Deezer comme avant. */
     if (spMode && !spCoarse()) {
+      var tk = PROXY ? await spTopTrack(n) : null;
+      if (tour !== me) return;
+      if (tk) { spTourTrack(n, tk); return; }
       var sid = await spResolve(n);
       if (tour !== me) return;
       if (sid) { spTourPlay(n, sid); return; }
@@ -998,7 +1029,7 @@ function splitDisc(albums) {
 var DISC_TYPES = { album: 'Album', ep: 'EP', single: 'Single', compile: 'Compilation' };
 function discItem(n, a, ol) {
   var li = document.createElement('li');
-  if (playing && playing.id === n.id && playing.album === a.id) li.className = 'on';
+  if ((playing && playing.id === n.id && playing.album === a.id) || (a.sp && spUri === 'spotify:album:' + a.sp)) li.className = 'on';
   var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
   if (a.cover_small) img.src = a.cover_small;
   var dt = document.createElement('div'); dt.className = 'dt';
@@ -1043,8 +1074,32 @@ function renderDisc(n) {
     }
   }
 }
+/* Album en entier : le code UPC de l'album Deezer donne, par le relais, le meme album chez Spotify. a.sp : identifiant
+   Spotify, null = introuvable. Un echec du relais (route absente, reseau) n'est pas retenu. */
+function spAlbumOf(a) {
+  if (a.sp !== undefined) return Promise.resolve(a.sp);
+  var c = cacheGet('spa', a.id);
+  if (c !== undefined) { a.sp = c; return Promise.resolve(c); }
+  return dz('/album/' + a.id).then(function (d) {
+    var upc = d && d.upc;
+    if (!upc) return null;
+    return proxyJson('/sp/upc?upc=' + encodeURIComponent(upc)).then(function (r) { return r.album || null; });
+  }).then(function (id) { a.sp = id; cacheSet('spa', a.id, id); return id; },
+    function (e) { dbg('album spotify', e); return undefined; });
+}
 async function playAlbum(n, a) {
   stopTour();
+  if (spMode && PROXY && !spCoarse()) {
+    if (a.sp && spCtl && spUri === 'spotify:album:' + a.sp) { spCtl.togglePlay(); return; }
+    var sid = await spAlbumOf(a);
+    if (sid) {
+      if (playing) stopAudio();
+      spArtist = n.id; spTitle = a.title || ''; syncDock();
+      mountSpotifyUri('spotify:album:' + sid, true);
+      if (selected === n) { renderSpot(n); renderDisc(n); }
+      return;
+    }
+  }
   try {
     var d = await dz('/album/' + a.id + '/tracks?limit=10');
     var tr = (d.data || []).filter(function (t) { return t.preview; })[0];
@@ -1243,7 +1298,13 @@ async function appleTracks(n) {
   });
   return list;
 }
-async function loadTracks(n) {
+/* Un seul chargement a la fois par artiste : deux appels simultanes (fiche, radio) recevaient sinon deux listes distinctes. */
+function loadTracks(n) {
+  if (n.tracks !== undefined) return Promise.resolve(n.tracks);
+  if (!n.tracksP) n.tracksP = loadTracksNow(n).then(function (l) { n.tracksP = null; return l; });
+  return n.tracksP;
+}
+async function loadTracksNow(n) {
   if (n.tracks !== undefined) return n.tracks;
   var list;
   try {
