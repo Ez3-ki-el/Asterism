@@ -63,6 +63,7 @@ function renderCard() {
   updateNudge();
   renderTour();
   card.hidden = !n;
+  if (typeof syncSheet === 'function') syncSheet();
   if (!n) { updateNow(); return; }
   /* Le top des titres est ouvert par defaut a la premiere ouverture de la fiche ; « Masquer » le referme pour cet artiste. */
   if (n.showTop === undefined) {
@@ -1027,6 +1028,72 @@ function placeCard() {
   });
   window.addEventListener('resize', placeCard);
   placeCard();
+})();
+
+/* Telephone : la fiche devient un tiroir a trois hauteurs (reduit, moitie, plein ecran).
+   On le tire par sa poignee ou son en-tete ; un toucher sur la poignee alterne reduit et moitie, un toucher sur l'en-tete
+   d'un tiroir reduit l'ouvre a moitie, et le glisser tout en bas ferme la fiche. Un nouvel artiste s'ouvre en reduit,
+   pour garder la carte visible. La hauteur est publiee dans --sheeth : le mini-lecteur se pose juste au-dessus. */
+var sheetState = 'peek', sheetFor = null;
+function sheetMode() { return !cardWide(); }
+function sheetHeights() { var h = window.innerHeight; return { peek: 148, half: Math.round(h * 0.52), full: h - 150 }; }
+function setSheetVar(px) { document.body.style.setProperty('--sheeth', px + 'px'); }
+function syncSheet() {
+  var c = el('card'), m = sheetMode();
+  if (selected && selected.id !== sheetFor) { sheetFor = selected.id; sheetState = 'peek'; }
+  if (!selected) sheetFor = null;
+  c.classList.toggle('sheet', m);
+  ['peek', 'half', 'full'].forEach(function (s) { c.classList.toggle('sh-' + s, m && sheetState === s); });
+  var h = sheetHeights()[sheetState];
+  c.style.height = m ? h + 'px' : '';
+  setSheetVar(m && !c.hidden ? h : 0);
+  el('cgrip').setAttribute('aria-label', T(sheetState === 'peek' ? 'Agrandir la fiche' : 'Réduire la fiche'));
+}
+function setSheet(s) { sheetState = s; syncSheet(); }
+(function () {
+  var c = el('card'), d = null;
+  function down(e) {
+    if (!sheetMode() || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('a, button')) return;
+    d = { y: e.clientY, h: c.offsetHeight, id: e.pointerId, t: Date.now(), moved: false, grip: e.currentTarget.id === 'cgrip' };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { dbg('ignore', err); }
+  }
+  function move(e) {
+    if (!d || e.pointerId !== d.id) return;
+    var dy = e.clientY - d.y;
+    if (!d.moved && Math.abs(dy) < 6) return;
+    if (!d.moved) { d.moved = true; c.classList.add('sheet-drag'); }
+    var h = Math.max(60, Math.min(sheetHeights().full, d.h - dy));
+    c.style.height = h + 'px'; setSheetVar(h);
+    e.preventDefault();
+  }
+  function up(e) {
+    if (!d || e.pointerId !== d.id) return;
+    var dd = d; d = null;
+    c.classList.remove('sheet-drag');
+    if (!dd.moved) {
+      if (sheetState === 'peek') setSheet('half'); else if (dd.grip) setSheet('peek');
+      return;
+    }
+    var h = c.offsetHeight, H = sheetHeights(), dy = e.clientY - dd.y, v = dy / Math.max(1, Date.now() - dd.t);
+    if (dy > 0 && h < H.peek - 40) { setSheet('peek'); select(null); return; }
+    var s;
+    if (v > 0.6) s = sheetState === 'full' ? 'half' : 'peek';
+    else if (v < -0.6) s = sheetState === 'peek' ? 'half' : 'full';
+    else s = ['peek', 'half', 'full'].reduce(function (a, b) { return Math.abs(H[b] - h) < Math.abs(H[a] - h) ? b : a; });
+    setSheet(s);
+  }
+  [el('cgrip'), document.querySelector('#card .head')].forEach(function (t) {
+    t.addEventListener('pointerdown', down);
+    t.addEventListener('pointermove', move);
+    t.addEventListener('pointerup', up);
+    t.addEventListener('pointercancel', up);
+  });
+  el('cgrip').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    setSheet(sheetState === 'peek' ? 'half' : sheetState === 'half' ? 'full' : 'peek');
+  });
+  window.addEventListener('resize', syncSheet);
 })();
 el('sound').addEventListener('change', function (e) {
   hoverPlay = e.target.checked;
