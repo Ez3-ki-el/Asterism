@@ -44,7 +44,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205k">
+<link rel="stylesheet" href="style.css?v=20261205m">
 <script>
   (function () {
     var t = null;
@@ -130,6 +130,10 @@
         <div class="lg"><span class="sp"></span><svg viewBox="0 0 40 8" aria-hidden="true"><line x1="1" y1="4" x2="39" y2="4" stroke="currentColor" stroke-width="2.4" stroke-opacity="0.6"/></svg><span>Confirmé par plusieurs sources</span></div>
         <div class="lgnote">Décocher un type masque ses liens, et les scores se recalculent avec les types cochés.</div>
       </div>
+      <label class="tokl" for="dgtoken">Jeton Discogs (styles)</label>
+      <input id="dgtoken" class="tok" type="password" autocomplete="off" spellcheck="false" placeholder="Coller le jeton ici">
+      <p class="pnote">Gardé dans ce navigateur seulement. À créer sur un compte Discogs dédié : Settings &gt; Developers.</p>
+      <p class="pnote" id="dgstate" hidden></p>
       </details>
       <details class="grp" name="pg">
         <summary>Carte</summary>
@@ -286,15 +290,15 @@
   <button id="theme" class="link" type="button"></button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="js/core.js?v=20261205k"></script>
-<script src="js/sources.js?v=20261205k"></script>
-<script src="js/render.js?v=20261205k"></script>
-<script src="js/actions.js?v=20261205k"></script>
-<script src="js/card.js?v=20261205k"></script>
-<script src="js/path.js?v=20261205k"></script>
-  <script src="js/ui.js?v=20261205k"></script>
-<script src="js/i18n.js?v=20261205k"></script>
-<script src="js/boot.js?v=20261205k"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="js/core.js?v=20261205m"></script>
+<script src="js/sources.js?v=20261205m"></script>
+<script src="js/render.js?v=20261205m"></script>
+<script src="js/actions.js?v=20261205m"></script>
+<script src="js/card.js?v=20261205m"></script>
+<script src="js/path.js?v=20261205m"></script>
+  <script src="js/ui.js?v=20261205m"></script>
+<script src="js/i18n.js?v=20261205m"></script>
+<script src="js/boot.js?v=20261205m"></script>
 </body>
 </html>

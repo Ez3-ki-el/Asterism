@@ -640,6 +640,11 @@ body.hasspot.hasplayer #xprog, body.hasspot.hasplayer #pathbar { bottom: calc(va
 /* Lecteur agrandi et reglages ouverts : les reglages passent devant. */
 body.hasspot #panel[open] { z-index: 24; }
 #panel .pnote { margin: 2px 0 8px 28px; font-size: 10.5px; line-height: 1.4; color: var(--muted); }
+#panel .tokl { display: block; margin: 10px 0 4px; font-size: 11.5px; }
+#panel .tok { box-sizing: border-box; width: 100%; padding: 5px 8px; border: 1px solid var(--line2); border-radius: 6px;
+  background: var(--surface); color: var(--ink); font: 11.5px var(--mono, monospace); }
+#panel .tok + .pnote, #panel #dgstate { margin-left: 0; }
+#panel #dgstate[hidden] { display: none; }
 @media (max-width: 640px) {
   #spdock { left: 8px; right: 8px; width: auto; min-width: 0; bottom: calc(var(--sheeth, 0px) + 8px); transition: bottom 0.22s ease; }
   body.hasspot #player { bottom: calc(var(--sheeth, 0px) + var(--spdockh, 0px) + 16px); }

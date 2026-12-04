@@ -309,16 +309,27 @@ function projLine(r) {
     : T('{s} et {o} : collaboration', v);
 }
 /* ---------- Styles Discogs : profil de styles d'un artiste (ex. Freetekno, Tribal, Acid) ----------
-   Une recherche des sorties par nom d'artiste, sans cle. Discogs accepte environ 25 requetes par minute et par
-   visiteur : file cadencee a une requete toutes les 2,6 s, reponse mise en cache 30 jours (n.ds, null = rien trouve). */
-var dgNext = 0;
+   Discogs exige un jeton depuis decembre 2026. Le visiteur colle le sien dans Reglages (cle mg-dgtoken, jamais publie) ;
+   le navigateur appelle Discogs directement, la limite (60 requetes par minute avec jeton) compte par visiteur. Par le
+   relais Cloudflare, Discogs repond 429 a tout (adresses partagees) : route /dg/ retiree le 05/12/2026.
+   Sans jeton, ou jeton refuse, aucune requete : les styles deja en cache (30 jours, n.ds, null = rien trouve) restent. */
+var DG_TOKEN = '', dgOff = false, dgNext = 0;
+try { DG_TOKEN = localStorage.getItem('mg-dgtoken') || ''; } catch (e) { /* stockage refuse */ }
 async function dgJson(url) {
+  if (!DG_TOKEN || dgOff) throw new Error('Discogs sans jeton');
   var wait = Math.max(0, dgNext - Date.now());
-  dgNext = Date.now() + wait + 2600;
+  dgNext = Date.now() + wait + 1100;
   if (wait) await new Promise(function (r) { setTimeout(r, wait); });
-  /* Discogs exige un jeton depuis decembre 2026, et repond 429 a toutes les requetes venues de Cloudflare (adresses
-     partagees) : le relais ne le joint donc pas (route /dg/ retiree le 05/12/2026). */
-  var resp = await fetch(url);
+  /* Un jeton refuse revient en 401 sans en-tete CORS : le navigateur n'y voit qu'un echec reseau. Les deux cas
+     coupent Discogs jusqu'au prochain chargement (ou a la saisie d'un autre jeton). */
+  var resp;
+  try { resp = await fetch(url, { headers: { 'Authorization': 'Discogs token=' + DG_TOKEN } }); }
+  catch (e) { resp = { status: 401 }; }
+  if (resp.status === 401 || resp.status === 403) {
+    dgOff = true;
+    if (typeof dgShowState === 'function') dgShowState('bad');
+    throw new Error('Discogs ' + resp.status);
+  }
   if (resp.status === 429) { dgNext = Date.now() + 30000; throw new Error('Discogs 429'); }
   if (!resp.ok) throw new Error('Discogs ' + resp.status);
   return resp.json();

@@ -106,10 +106,10 @@ Limites : un `robots.txt` placé dans ce dépôt serait ignoré (les robots ne l
 
 - **Deezer** : appels en JSONP (`output=jsonp`), car l'API ne renvoie pas d'en-têtes CORS. Environ 50 requêtes toutes les 5 secondes par adresse IP ; les sources étendues sont cadencées et réessayées en cas de quota dépassé. Le mode JSONP n'est pas garanti dans la durée.
 - **Apple (iTunes Search)** : sans clé. Si `fetch` est refusé par le navigateur ou le réseau, un second essai passe par une balise script (JSONP, sans le paramètre `output=jsonp` que l'API refuse).
-- **Discogs** : sans clé, environ 25 requêtes par minute et par visiteur ; file cadencée à une requête toutes les 2,6 s, réponses en cache 30 jours.
+- **Discogs** : jeton obligatoire depuis décembre 2026. Chacun colle le sien dans Réglages > Sources (« Jeton Discogs »), gardé dans son navigateur seulement (`mg-dgtoken`), jamais dans le site publié ; le navigateur appelle Discogs directement (60 requêtes par minute, file à une requête toutes les 1,1 s), réponses en cache 30 jours. Sans jeton, ou jeton refusé (Discogs le signale sans en-tête CORS, donc comme une panne réseau), plus aucune requête jusqu au prochain chargement. Un jeton personnel donne accès à tout le compte Discogs : le créer sur un compte dédié, vide.
 - **MusicBrainz** : une requête toutes les 1,3 seconde au plus, réessais en cas de 503. **ListenBrainz**, **Wikidata** : sans clé, CORS ouvert.
 - **Liens de partage** : toutes les valeurs sont vérifiées avant usage (identifiants entiers, empreintes d'image, types de liens, preuves), car un lien peut venir de n'importe qui.
-- **Stockage local** : réglages (`mg-theme`, `mg-lang`, `mg-hover`, `mg-ext`, `mg-kinds`, `mg-min`, `mg-top`, `mg-fan`, `mg-hint`, `mg-markf`), mes écoutes (`mg-marks`) et cache `mg-cache` (fiche Wikidata 7 jours, identifiant MusicBrainz et styles Discogs 30 jours, 600 entrées au plus).
+- **Stockage local** : réglages (`mg-theme`, `mg-lang`, `mg-hover`, `mg-ext`, `mg-kinds`, `mg-min`, `mg-top`, `mg-fan`, `mg-hint`, `mg-markf`, `mg-spot`, `mg-dgtoken`), mes écoutes (`mg-marks`) et cache `mg-cache` (fiche Wikidata 7 jours, identifiant MusicBrainz et styles Discogs 30 jours, 600 entrées au plus).
 - **d3** : chargé depuis jsDelivr en version figée (`d3@7.9.0`).
 - **Logos** : icônes monochromes Simple Icons (CC0), intégrées dans `js/card.js`. Les marques appartiennent à leurs propriétaires.
 - **Typographie** : Fraunces (titres, noms) et IBM Plex Mono (interface, noms sur la carte), chargées depuis Google Fonts, avec repli sur les polices système. La carte est redessinée une fois les polices chargées.
@@ -128,7 +128,7 @@ Le dossier `worker/` contient `asterism-proxy.js`, un petit relais hébergé gra
 - `/sp/upc?upc=…` : l'album Spotify qui porte ce code UPC (celui de l'album Deezer). En mode Spotify, un clic sur un album de la discographie le charge entier dans le lecteur Spotify ; sans réponse du relais, l'extrait Deezer comme avant.
 - `/sp/artist?q=…` : les artistes Spotify d'un nom (5 au plus).
 
-Discogs exige un jeton depuis décembre 2026 et répond « trop de requêtes » à tout ce qui vient de Cloudflare : le relais ne le joint pas (la route `/dg/` a été retirée), et les styles Discogs ne se chargent plus pour les nouveaux artistes.
+Discogs exige un jeton depuis décembre 2026 et répond « trop de requêtes » à tout ce qui vient de Cloudflare : le relais ne le joint pas (la route `/dg/` a été retirée). Les styles passent par le jeton de chaque visiteur, saisi dans Réglages.
 
 Sécurité : les clés restent dans les secrets Cloudflare et ne sont jamais renvoyées. La vérification de l'origine n'arrête que les navigateurs, un script peut l'imiter ; le relais ne donne donc accès qu'au catalogue public de Spotify, jamais à un compte. Pour limiter un usage abusif : règle gratuite de limite de débit dans Cloudflare (Security > WAF > Rate limiting rules), et régénérer le secret Spotify au moindre doute.
 

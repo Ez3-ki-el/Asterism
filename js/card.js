@@ -708,6 +708,31 @@ function setSpMode(on) {
   if (!on) closeSpotify();
 }
 el('spmode').checked = spMode;
+/* Jeton Discogs : verifie aupres de Discogs (oauth/identity), puis styles recharges pour l'artiste affiche. */
+function dgShowState(k, who) {
+  var p = el('dgstate');
+  p.hidden = !k;
+  if (k === 'ok') p.textContent = T('Jeton accepté (compte {u}).', { u: who || '?' });
+  else if (k === 'bad') p.textContent = T('Jeton refusé ou Discogs injoignable. Jeton gardé ; recharge la page pour réessayer.');
+}
+function dgCheck() {
+  if (!DG_TOKEN) { dgShowState(''); return; }
+  fetch('https://api.discogs.com/oauth/identity', { headers: { 'Authorization': 'Discogs token=' + DG_TOKEN } })
+    .then(function (r) {
+      if (!r.ok) { dgOff = true; dgShowState('bad'); return; }
+      return r.json().then(function (d) {
+        dgOff = false; dgShowState('ok', d && d.username);
+        if (selected) loadStylesFor(selected);
+      });
+    }, function () { dgOff = true; dgShowState('bad'); });
+}
+el('dgtoken').value = DG_TOKEN;
+el('dgtoken').addEventListener('change', function (e) {
+  DG_TOKEN = e.target.value.trim(); dgOff = false; e.target.value = DG_TOKEN;
+  try { if (DG_TOKEN) localStorage.setItem('mg-dgtoken', DG_TOKEN); else localStorage.removeItem('mg-dgtoken'); } catch (x) { dbg('ignore', x); }
+  dgCheck();
+});
+if (DG_TOKEN) dgCheck();
 el('spmode').addEventListener('change', function (e) { setSpMode(e.target.checked); renderCard(); });
 el('aspot').addEventListener('click', function () {
   setSpMode(true);
