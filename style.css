@@ -582,3 +582,19 @@ input[type=checkbox] { border-radius: 4px; border-color: var(--line2); }
   #mylist .mlf button { min-height: 40px; padding: 0 12px; }
 }
 
+/* Telephone, ordre d'empilement et alignements : les reglages, menus, resultats et bulles passent devant le mini-lecteur. */
+@media (max-width: 640px) {
+  #surprise, #mylistbtn { display: inline-flex; align-items: center; justify-content: center; }
+  #q { font-size: 15px; padding-left: 36px; background-position: 12px 50%; }
+  #panel[open] { z-index: 24; }
+  #results { z-index: 26; }
+  #menu { z-index: 26; }
+  #ntip, #ltip { z-index: 22; }
+  /* Liste Mes ecoutes : le nom et la croix sur la premiere ligne, les trois etats en dessous. */
+  #mylist li .nm { flex: 1 1 0; }
+  #mylist li .rm { order: 2; }
+  #mylist li .st { order: 3; flex: 1 1 calc(100% - 42px); margin-left: 42px; }
+}
+/* Boutons en pilule : jamais sur deux lignes dans la liste Mes ecoutes. */
+#mylist .mlf button, #mylist .mlx button, #mylist li .st button { flex: none; white-space: nowrap; }
+

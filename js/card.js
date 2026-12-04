@@ -1036,7 +1036,7 @@ function placeCard() {
    pour garder la carte visible. La hauteur est publiee dans --sheeth : le mini-lecteur se pose juste au-dessus. */
 var sheetState = 'peek', sheetFor = null;
 function sheetMode() { return !cardWide(); }
-function sheetHeights() { var h = window.innerHeight; return { peek: 148, half: Math.round(h * 0.52), full: h - 150 }; }
+function sheetHeights() { var h = window.innerHeight; return { peek: 148, half: Math.round(h * 0.52), full: h - 192 }; }   /* plein : laisse la recherche, l'aide et le mini-lecteur */
 function setSheetVar(px) { document.body.style.setProperty('--sheeth', px + 'px'); }
 function syncSheet() {
   var c = el('card'), m = sheetMode();
