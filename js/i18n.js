@@ -153,7 +153,7 @@ EN = {
   'Genres (MusicBrainz)': 'Genres (MusicBrainz)', 'Biographie (Wikipédia)': 'Biography (Wikipedia)',
   'Source : Wikipédia, licence CC BY-SA': 'Source: Wikipedia, CC BY-SA licence',
   'Glisser pour déplacer la fiche, double-clic pour la replacer': 'Drag to move the card, double-click to put it back',
-  'Écouter avec Spotify': 'Listen with Spotify', 'Ouvrir Spotify': 'Open Spotify', 'Lecteur Spotify': 'Spotify player',
+  'Écouter avec Spotify': 'Listen with Spotify', 'Radio': 'Radio', 'Arrêter la radio': 'Stop the radio', 'Ouvrir Spotify': 'Open Spotify', 'Lecteur Spotify': 'Spotify player',
   'Fermer le lecteur Spotify': 'Close the Spotify player', 'Agrandir': 'Expand', 'Réduire': 'Collapse',
   'Titres en entier si tu es connecté à Spotify dans ce navigateur, sinon extraits de 30 secondes. Sur téléphone, le bouton ouvre l’application Spotify.': 'Full tracks if you are logged in to Spotify in this browser, otherwise 30-second previews. On a phone, the button opens the Spotify app.',
   'Le lecteur Spotify ne se charge pas (bloqueur de contenu ?).': 'The Spotify player does not load (content blocker?).',

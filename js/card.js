@@ -335,7 +335,7 @@ function renderBio(n) {
    Rien n'est charge depuis Spotify tant que le visiteur ne demande pas a ecouter. */
 var spMode = false;
 try { spMode = localStorage.getItem('mg-spot') === '1'; } catch (e) { dbg('ignore', e); }
-var spApi = null, spApiP = null, spCtl = null, spUri = '', spPlaying = false, spArtist = null, spBig = false, spWantPlay = false;
+var spApi = null, spApiP = null, spCtl = null, spUri = '', spPlaying = false, spArtist = null, spBig = false, spWantPlay = false, spLast = null;
 function wdSpIds(n) { return (n && n.wd && n.wd.ids.P1902 || []).filter(function (x) { return /^[A-Za-z0-9]{22}$/.test(x); }); }
 function spIds(n) {
   var ids = wdSpIds(n);
@@ -409,20 +409,22 @@ function syncDock() {
   el('spbig').textContent = T(spBig ? 'Réduire' : 'Agrandir');
   el('spname').textContent = n ? n.name : '';
   el('spname').title = T('Ouvrir la fiche');
+  el('sptour').hidden = !tour;
+  if (tour) el('sptourn').textContent = T('Radio') + ' ' + (tour.i + 1) + '/' + tour.list.length;
   document.body.style.setProperty('--spdockh', (on ? d.offsetHeight : 0) + 'px');
 }
 function mountSpotify(id, play) {
   var uri = 'spotify:artist:' + id;
   spWantPlay = !!play;
   if (spCtl) {
-    if (uri !== spUri) { spUri = uri; spPlaying = false; spCtl.loadUri(uri); }
+    if (uri !== spUri) { spUri = uri; spPlaying = false; spLast = null; spCtl.loadUri(uri); }
     else if (play && !spPlaying) { spWantPlay = false; spCtl.togglePlay(); }
     return;
   }
   loadSpotifyApi().then(function (api) {
     var host = document.createElement('div');
     el('spdockhost').textContent = ''; el('spdockhost').appendChild(host);
-    spUri = uri; spPlaying = false;
+    spUri = uri; spPlaying = false; spLast = null;
     api.createController(host, { uri: uri, width: '100%', height: spHeight() }, function (ctl) {
       spCtl = ctl;
       syncDock();
@@ -430,9 +432,12 @@ function mountSpotify(id, play) {
       ctl.addListener('ready', function () { if (spWantPlay) { spWantPlay = false; ctl.play(); } });
       /* Une seule musique a la fois : Spotify qui joue met l'extrait Deezer en pause. */
       ctl.addListener('playback_update', function (e) {
-        var on = !!(e && e.data && !e.data.isPaused && e.data.position > 0);
+        var d = e && e.data;
+        if (!d || (d.playingURI && d.playingURI !== spUri)) return;   /* reste de l'artiste precedent */
+        var on = !d.isPaused && d.position > 0;
         if (on && !spPlaying && playing && !playing.paused) togglePause();
         if (on !== spPlaying) { spPlaying = on; if (selected) renderSpot(selected); }
+        spTrackEnd(d);
       });
     });
   }, function (e) {
@@ -440,6 +445,33 @@ function mountSpotify(id, play) {
     el('spdockhost').textContent = T('Le lecteur Spotify ne se charge pas (bloqueur de contenu ?).');
     syncDock();
   });
+}
+/* Radio des voisins : le lecteur d'un artiste enchaine tout seul sur son titre suivant, sans dire lequel joue.
+   La fin d'un titre se lit donc dans la position : on etait dans les 5 dernieres secondes, puis la duree change
+   ou la position repart de zero (titre suivant), ou la lecture s'arrete au bout (dernier titre). On passe alors
+   au voisin suivant de la radio. */
+function spTrackEnd(d) {
+  var cur = tour && tour.list[tour.i], L = spLast;
+  spLast = { dur: d.duration, pos: d.position };
+  if (!cur || cur.id !== spArtist || !L || !(L.dur > 0) || L.pos < L.dur - 5000) return;
+  if (d.duration !== L.dur || d.position < L.pos - 5000 || (d.isPaused && d.position >= d.duration - 2000)) {
+    spLast = null;
+    try { spCtl.pause(); } catch (e) { dbg('ignore', e); }
+    tourGo(1);
+  }
+}
+/* Identifiant Spotify d'un voisin de la radio : Wikidata (attendu), sinon MusicBrainz. null = pas de profil connu. */
+function spResolve(n) {
+  return ensureWd(n).catch(function () { return null; })
+    .then(function () { return wdSpIds(n).length ? null : ensureSpMb(n); })
+    .then(function () { return hasSp(n) ? ensureSpotifyId(n) : null; })
+    .catch(function (e) { dbg('spotify', e); return null; });
+}
+function spTourPlay(n, id) {
+  if (playing) stopAudio();   /* l'extrait Deezer du voisin precedent */
+  spArtist = n.id; syncDock();
+  mountSpotify(id, true);
+  if (selected === n) renderSpot(n);
 }
 function closeSpotify() {
   if (spCtl) { try { spCtl.destroy(); } catch (e) { dbg('ignore', e); } }
@@ -497,7 +529,10 @@ el('aspot').addEventListener('click', function () {
   renderCard();
 });
 el('spbig').addEventListener('click', function () { spBig = !spBig; syncDock(); });
-el('spx').addEventListener('click', closeSpotify);
+el('spx').addEventListener('click', function () { if (tour) stopTour(); closeSpotify(); });
+el('sptprev').addEventListener('click', function () { tourGo(-1); });
+el('sptnext').addEventListener('click', function () { tourGo(1); });
+el('sptstop').addEventListener('click', function () { stopTour(); if (spCtl && spPlaying) { try { spCtl.pause(); } catch (e) { dbg('ignore', e); } } });
 el('spname').addEventListener('click', function () { var n = spArtist && byId.get(spArtist); if (n) select(n); });
 window.addEventListener('resize', function () { if (spArtist) syncDock(); });
 
@@ -707,6 +742,7 @@ function stopTour(msg) {
   if (!tour) return;
   tour = null;
   updateNow();
+  syncDock();
   if (msg) toast(msg);
 }
 async function tourGo(step) {
@@ -721,6 +757,12 @@ async function tourGo(step) {
     tourSelecting = true; select(n); tourSelecting = false;
     if (typeof ensureOnScreen === 'function') ensureOnScreen(n);
     renderTour();
+    /* Mode Spotify : un titre entier dans le lecteur Spotify ; sans profil Spotify, l'extrait Deezer comme avant. */
+    if (spMode && !spCoarse()) {
+      var sid = await spResolve(n);
+      if (tour !== me) return;
+      if (sid) { spTourPlay(n, sid); return; }
+    }
     var tracks = await loadTracks(n);
     if (tour !== me) return;
     var idx = tracks ? tracks.findIndex(function (x) { return x.url; }) : -1;
@@ -751,6 +793,7 @@ function renderTour() {
     btn('next', T('Suivant'), function () { tourGo(1); });
   }
   btn('stop', T('Arrêter'), function () { stopAudio(); stopTour(); });
+  syncDock();
 }
 el('plimg').addEventListener('click', function () {
   var n = playing && byId.get(playing.id);
