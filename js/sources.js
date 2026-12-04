@@ -42,7 +42,9 @@ async function mbJson(url) {
     var wait = Math.max(0, mbNext - Date.now());
     mbNext = Date.now() + wait + 1300;
     if (wait) await sleep(wait);
-    var r = await fetch(url);
+    /* Trop de requetes : MusicBrainz repond 503 sans en-tete CORS, et fetch echoue au lieu de rendre le 503. */
+    var r;
+    try { r = await fetch(url); } catch (e) { r = { status: 503 }; }
     if (r.status === 503) { await sleep(2500 * (attempt + 1)); continue; }
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('MusicBrainz ' + r.status);

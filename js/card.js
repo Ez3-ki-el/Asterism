@@ -361,7 +361,7 @@ function ensureSpMb(n) {
       return out;
     });
   }).then(function (out) { n.spMb = out; n.spMbP = null; cacheSet('spm', n.id, out); return out; },
-    function (e) { dbg('musicbrainz spotify', e); n.spMbP = null; n.spMb = []; return []; });
+    function (e) { dbg('musicbrainz spotify', e); n.spMbP = null; n.spMbErr = Date.now(); return []; });   /* rien de retenu : on reessaiera */
   return n.spMbP;
 }
 function hasSp(n) { return spIds(n).length > 0; }
@@ -401,6 +401,8 @@ function loadSpotifyApi() {
 function spHeight() { return spBig ? 352 : 152; }
 function syncDock() {
   var d = el('spdock'), on = !!spArtist, n = on ? byId.get(spArtist) : null;
+  /* Radio sur un extrait Deezer (voisin sans profil Spotify) : un seul lecteur a l'ecran, celui qui joue. */
+  if (tour && playing && playing.kind === 'tour') on = false;
   d.hidden = !on;
   document.body.classList.toggle('hasspot', on);
   d.classList.toggle('big', spBig);
@@ -499,7 +501,7 @@ function spListen(n) {
 /* Et l'extrait Deezer qui demarre met Spotify en pause. */
 audio.addEventListener('play', function () { if (spCtl && spPlaying) { try { spCtl.pause(); } catch (e) { dbg('ignore', e); } } });
 function renderSpot(n) {
-  if (!wdSpIds(n).length && n.spMb === undefined) ensureSpMb(n).then(function (l) { if (l.length && selected === n) renderCard(); });
+  if (!wdSpIds(n).length && n.spMb === undefined && !(n.spMbErr > Date.now() - 30000)) ensureSpMb(n).then(function (l) { if (l.length && selected === n) renderCard(); });
   var has = hasSp(n), sp = spMode && has, b = el('alisten');
   el('cspline').hidden = spMode || !has;
   b.classList.toggle('spb', sp);
