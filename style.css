@@ -1,22 +1,26 @@
 /* Asterism : styles (theme sombre et clair par variables, mise en page bureau puis mobile). */
 :root {
   --bg: #f3f1ec;
+  --surface: #fbfaf6;
   --ink: #161613;
-  --muted: #77746c;
-  --line: #d9d5cb;
+  --muted: #6f6c64;
+  --line: #ddd8cd;
+  --line2: #c4beb1;
   --accent: #d83a1c;
   --link: rgba(22, 22, 19, 0.30);
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace;
+  --serif: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #121211;
-  --ink: #ebe8e1;
-  --muted: #8b877e;
-  --line: #2e2d2a;
+  --bg: #0e0f13;
+  --surface: #15161c;
+  --ink: #e9e6df;
+  --muted: #8d8a83;
+  --line: #262830;
+  --line2: #3a3c46;
   --accent: #ff6b3d;
-  --link: rgba(235, 232, 225, 0.28);
+  --link: rgba(233, 230, 223, 0.24);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -386,6 +390,64 @@ body.hasprog #toast { bottom: auto; top: 96px; }
 #lang { position: absolute; right: 20px; bottom: 38px; color: var(--muted); font-size: 11px; }
 #lang span.on { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
+/* ---------- Direction Observatoire : surfaces arrondies, boutons en pilule, Fraunces et IBM Plex Mono ----------
+   Place avant les blocs tactile et mobile, qui gardent la main sur les tailles. */
+.box { background: var(--surface); border-color: var(--line); border-radius: 14px; }
+button { border-color: var(--line2); border-radius: 999px; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); border-color: var(--ink); }
+button.link { border-radius: 0; }
+button:disabled:hover { border-color: var(--line2); }
+#topbar { width: min(560px, calc(100% - 40px)); }
+.brand span { font-size: 24px; }
+.searchrow { align-items: center; gap: 8px; }
+#q { height: 44px; padding: 0 16px 0 40px; border: 1px solid var(--line); border-radius: 22px; font-size: 17px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='%238d8a83' stroke-width='1.4'/%3E%3Cpath d='M11 11l3.5 3.5' stroke='%238d8a83' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat 15px 50% / 16px 16px; }
+#q:focus { border-color: var(--accent); }
+#surprise, #mylistbtn { height: 44px; padding: 0 16px; margin-bottom: 0; font-size: 12px; }
+#results { margin-top: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+#results li:hover, #results li.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+#results img { border-radius: 6px; }
+
+#panel { border-radius: 16px; padding: 12px 16px 16px; }
+#psum { margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: var(--accent); color: var(--bg);
+  letter-spacing: 0; text-transform: none; font-size: 11px; }
+#psum:empty { display: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--line2); border-radius: 1px; }
+input[type=range]::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: var(--ink); border: 0; }
+input[type=range]:hover::-webkit-slider-thumb { background: var(--accent); }
+input[type=range]::-moz-range-track { height: 2px; background: var(--line2); border-radius: 1px; }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 0; }
+input[type=range]:hover::-moz-range-thumb { background: var(--accent); }
+input[type=checkbox] { border-radius: 4px; border-color: var(--line2); }
+
+#card { border-color: var(--line); border-radius: 16px; padding: 18px; width: min(320px, calc(100% - 40px)); }
+#card .x, #card .mn { top: 8px; right: 8px; border-radius: 50%; }
+#card button.mn { right: 36px; }
+#card img { width: 72px; height: 72px; border-radius: 12px; }
+#card .name { font-size: 24px; line-height: 1.1; }
+#card .meta { font-size: 11.5px; margin-top: 5px; }
+#card .actions { gap: 8px; margin-top: 14px; }
+#card .actions button { border-radius: 10px; padding: 10px 4px; }
+#alisten { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+#alisten:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); border-color: var(--accent); color: var(--bg); }
+#card .outl a { border-radius: 8px; }
+#card .lk .disc img, #mylist li img { border-radius: 6px; }
+
+#player { border-color: var(--line); background: var(--surface); border-radius: 18px; padding: 10px 14px; gap: 12px; }
+#player #plimg { width: 48px; height: 48px; border-radius: 8px; }
+#player .pp { width: 44px; height: 44px; border-radius: 50%; }
+#player .pp:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); border-color: var(--accent); color: var(--bg); }
+#player .plx button, #player .vol button { border-radius: 50%; }
+#player .bar::before, #player .bar i { border-radius: 2px; }
+
+#tools button { border-radius: 50%; background: var(--surface); border-color: var(--line2); }
+#tools button:hover { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); color: var(--ink); }
+#menu { border-color: var(--line2); border-radius: 12px; overflow: hidden; padding: 6px 0; }
+#menu li:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+#ntip, #ltip { background: var(--surface); border-color: var(--line2); border-radius: 10px; }
+#toast, #help, #mylist { border-color: var(--line2); }
+#xprog .xbar { border-radius: 2px; }
+
 @media (pointer: coarse) {
   html, body { font-size: 13px; }
   button { padding: 10px 12px; }
@@ -461,4 +523,16 @@ body.hasprog #toast { bottom: auto; top: 96px; }
   body.haspath #toast { top: 68px; bottom: auto; }
 
   #empty { left: 20px; bottom: 56px; }
+}
+
+/* Observatoire sur telephone : le bouton des reglages et sa liste suivent les memes formes arrondies. */
+@media (max-width: 640px) {
+  #panel > summary { position: relative; border-radius: 50%; border-color: var(--line2); background: var(--surface); }
+  #panel .pbody { border-radius: 14px; background: var(--surface); border-color: var(--line2); }
+  #psum { position: absolute; top: -6px; right: -8px; margin: 0; padding: 0 5px; font-size: 9px; line-height: 15px; white-space: nowrap; }
+  #q { font-size: 16px; }
+  #surprise, #mylistbtn { height: 44px; width: 44px; padding: 0; justify-content: center; }
+  #card { padding: 12px 14px; }
+  #card img { width: 48px; height: 48px; }
+  #card .name { font-size: 18px; }
 }

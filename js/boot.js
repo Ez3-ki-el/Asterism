@@ -7,3 +7,6 @@ resize();
 applyLang();
 if (/^#s=[uz]\./.test(location.hash)) loadShared(location.hash.slice(3));
 else if (location.hash.length > 1) searchAndAdd(decodeURIComponent(location.hash.slice(1)));
+
+/* Les noms de la carte sont dessines dans la police du site : on redessine quand elle est chargee. */
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { loadTheme(); draw(); });

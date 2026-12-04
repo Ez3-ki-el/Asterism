@@ -110,8 +110,12 @@ function resize() {
   draw();
 }
 
+/* Longueur d'un lien selon sa compatibilite : un lien fort rapproche les deux artistes, un lien faible les eloigne.
+   linkBase vient du curseur « Distance des liens » ; de 0,5 fois (100 %) a 1,6 fois (0 %) cette base. */
+var linkBase = 70;
+function linkDistOf(lk) { var w = Math.max(0, Math.min(1, lk.w || 0)); return linkBase * (1.6 - 1.1 * w); }
 var sim = d3.forceSimulation(nodes)
-  .force('link', d3.forceLink(links).id(function (d) { return d.id; }).distance(70).strength(0.5))
+  .force('link', d3.forceLink(links).id(function (d) { return d.id; }).distance(linkDistOf).strength(0.5))
   .force('charge', d3.forceManyBody().strength(-220).distanceMax(600))
   .force('x', d3.forceX(0).strength(0.03))
   .force('y', d3.forceY(0).strength(0.03))
@@ -175,7 +179,10 @@ function recomputeShown() {
   });
   nodes.forEach(function (n) { if (n.root || n === selected || n.deg === 0) shown.add(n.id); });
 }
-function refreshWeights() { links.forEach(function (lk) { lk.w = scoreOf(lk).score; }); }
+function refreshWeights() {
+  links.forEach(function (lk) { lk.w = scoreOf(lk).score; });
+  sim.force('link').distance(linkDistOf);   /* les scores ont change : on recalcule les longueurs */
+}
 function updateLegend() {
   var cnt = { d: 0, c: 0, e: 0, l: 0, p: 0, r: 0, i: 0 };
   links.forEach(function (lk) {
@@ -191,6 +198,9 @@ function updateLegend() {
   links.forEach(function (lk) { if (ekRaw(lk) && lk.w < minScore) hid++; });
   var pct = Math.round(minScore * 100);
   el('minv').textContent = pct ? '≥ ' + pct + ' % (' + T(hid > 1 ? '{n} masqués' : '{n} masqué', { n: hid }) + ')' : T('Tout');
+  /* Pastille sur le titre des reglages, visible meme panneau ferme : un score minimal actif ne passe plus inapercu. */
+  var psum = document.getElementById('psum');
+  if (psum) psum.textContent = pct ? '≥ ' + pct + ' %' : '';
 }
 function applyKinds() {
   kindsVer++;

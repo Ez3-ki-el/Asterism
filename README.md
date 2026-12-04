@@ -26,7 +26,8 @@ Pas de build, pas de serveur, pas de clé d'API : tout se passe dans le navigate
 - **Score de compatibilité** de chaque lien, avec ses preuves source par source (au survol d'un lien et dans la fiche).
 - **Radio Deezer et collaborations** : toujours actives, elles complètent les artistes similaires à chaque exploration. Chaque type de lien a sa case dans la légende du groupe Sources.
 - **Sources étendues** (option expérimentale, décochée par défaut) : en plus de la radio et des collaborations, artistes du même label, voisins ListenBrainz, relations MusicBrainz (même artiste ou groupe), influences Wikidata (« influencé par », dans les deux sens, retrouvées chez Deezer par leur identifiant Deezer). Les styles Discogs (Freetekno, Tribal, House...) de l'artiste et de ses voisins ajustent le score : des styles proches le renforcent, des styles sans rapport le réduisent. Les styles de l'artiste sélectionné s'affichent dans sa fiche. Un panneau montre l'avancement de chaque source (la bulle d'aide passe alors en haut pour ne pas le cacher), et les nouveaux artistes arrivent tous ensemble. Quand Deezer propose peu de voisins, la fiche invite à les essayer.
-- **Réglages** en quatre groupes : Affichage (focus, distance, score minimal, petits artistes), Écoute, Sources, Carte.
+- **Réglages** en quatre groupes : Affichage (focus, distance, score minimal, petits artistes), Écoute, Sources, Carte. Un score minimal actif s'affiche en pastille orange sur le titre « Réglages », même panneau fermé.
+- **Longueur des liens** : plus la compatibilité est forte, plus le lien est court (de la moitié à une fois et demie la distance réglée).
 - **Petits artistes** : estompe les artistes au-delà d'un nombre de fans, pour faire ressortir les petits.
 - **Partage** : un lien qui contient toute la carte, ou une image PNG.
 - **Menu contextuel**, **annuler et rétablir**, **écoute au survol** (option), **mode clair ou sombre**, **français ou anglais (selon la langue du navigateur : français si elle est française, anglais sinon ; le bouton FR / EN mémorise ton choix)**, aide intégrée (bouton `?`).
@@ -109,7 +110,7 @@ Limites : un `robots.txt` placé dans ce dépôt serait ignoré (les robots ne l
 - **Stockage local** : réglages (`mg-theme`, `mg-lang`, `mg-hover`, `mg-ext`, `mg-kinds`, `mg-min`, `mg-top`, `mg-fan`, `mg-hint`, `mg-markf`), mes écoutes (`mg-marks`) et cache `mg-cache` (fiche Wikidata 7 jours, identifiant MusicBrainz et styles Discogs 30 jours, 600 entrées au plus).
 - **d3** : chargé depuis jsDelivr en version figée (`d3@7.9.0`).
 - **Logos** : icônes monochromes Simple Icons (CC0), intégrées dans `js/card.js`. Les marques appartiennent à leurs propriétaires.
-- **Typographie** : piles de polices système. Aucune police externe n'est chargée.
+- **Typographie** : Fraunces (titres, noms) et IBM Plex Mono (interface, noms sur la carte), chargées depuis Google Fonts, avec repli sur les polices système. La carte est redessinée une fois les polices chargées.
 
 ## Mentions
 

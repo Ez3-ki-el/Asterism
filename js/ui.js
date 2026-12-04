@@ -132,7 +132,7 @@ document.getElementById('focus').addEventListener('input', function (e) {
 });
 document.getElementById('dist').addEventListener('input', function (e) {
   document.getElementById('distv').textContent = e.target.value;
-  sim.force('link').distance(+e.target.value); sim.alpha(0.5).restart();
+  linkBase = +e.target.value; sim.force('link').distance(linkDistOf); sim.alpha(0.5).restart();
 });
 document.getElementById('fit').addEventListener('click', fit);
 function clearGraph() {
