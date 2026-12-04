@@ -24,12 +24,13 @@ function setHover(n) {
 
 function hoverStart(n) {
   if (!hoverPlay || !n) return;
-  if (playing && (!playing.hover || playing.id === n.id)) return;
+  /* Pas d'ecoute au survol pendant une vraie ecoute, Deezer ou Spotify. */
+  if (spPlaying || (playing && (!playing.hover || playing.id === n.id))) return;
   hoverTimer = setTimeout(async function () {
-    if (hovered !== n || (playing && !playing.hover)) return;
+    if (hovered !== n || spPlaying || (playing && !playing.hover)) return;
     var tok = ++playToken;
     var tracks = await loadTracks(n);
-    if (tok !== playToken || hovered !== n || (playing && !playing.hover) || !tracks) return;
+    if (tok !== playToken || hovered !== n || spPlaying || (playing && !playing.hover) || !tracks) return;
     var idx = tracks.findIndex(function (x) { return x.url; });
     if (idx < 0) return;
     playing = { id: n.id, idx: idx, paused: false, hover: true };
@@ -67,8 +68,8 @@ function renderCard() {
   if (!n) { updateNow(); return; }
   /* Le top des titres est ouvert par defaut a la premiere ouverture de la fiche ; « Masquer » le referme pour cet artiste. */
   if (n.showTop === undefined) {
-    n.showTop = true;
-    if (n.tracks === undefined) loadTracks(n).then(function () { if (selected === n) renderCard(); });
+    n.showTop = !spMode;   /* en mode Spotify, le lecteur Spotify remplace la liste des extraits Deezer */
+    if (n.showTop && n.tracks === undefined) loadTracks(n).then(function () { if (selected === n) renderCard(); });
   }
   card.classList.toggle('min', cardMin);
   el('cmin').textContent = cardMin ? '+' : '−';
@@ -94,6 +95,7 @@ function renderCard() {
   renderOut(n);
   renderWd(n);
   renderBio(n);
+  renderSpot(n);
   renderMarks(n);
   renderStyles(n);
   renderDisc(n);
@@ -232,7 +234,7 @@ function wdId(w, p) {
 }
 /* Adresses exactes : un service n'apparait en lien exact que si Wikidata connait l'identifiant. */
 var EXACT = {
-  'Spotify': function (w) { var i = wdId(w, 'P1902'); return i && 'https://open.spotify.com/artist/' + i; },
+  'Spotify': function (w) { var i = w.spBest || wdId(w, 'P1902'); return i && 'https://open.spotify.com/artist/' + i; },
   'Apple Music': function (w) { var i = wdId(w, 'P2850'); return /^\d+$/.test(i) && 'https://music.apple.com/' + (LANG === 'en' ? 'us' : 'fr') + '/artist/' + i; },
   'YouTube Music': function (w) { var i = wdId(w, 'P2397'); return i && 'https://music.youtube.com/channel/' + i; },
   'Bandcamp': function (w) { var i = wdId(w, 'P3283'); return /^[a-z0-9-]+$/i.test(i) && 'https://' + i + '.bandcamp.com'; },
@@ -322,6 +324,183 @@ function renderBio(n) {
   bl.append(p, src);
 }
 
+/* ---------- Ecouter avec Spotify (sans cle) ----------
+   Mode choisi dans Reglages > Ecoute (ou par le lien « Ecouter avec Spotify » de la fiche), memorise. Le bouton Ecouter
+   de la fiche charge alors l'artiste dans le lecteur officiel de Spotify, ancre en bas de l'ecran : il reste visible
+   quand on passe d'un artiste a l'autre. Titres entiers si le visiteur est connecte a Spotify dans ce navigateur
+   (et que les cookies tiers passent), sinon extraits de 30 s decides par Spotify. Sur ecran tactile, ou le lecteur
+   integre ne donne guere que des extraits, le bouton ouvre l'artiste dans l'application Spotify.
+   L'identifiant vient de Wikidata (P1902). Quand il y en a plusieurs (Bjork : « Björk » et « Björk Guðmundsdóttir »),
+   l'oEmbed public de Spotify donne le nom de chaque profil et on garde celui qui porte le nom de l'artiste.
+   Rien n'est charge depuis Spotify tant que le visiteur ne demande pas a ecouter. */
+var spMode = false;
+try { spMode = localStorage.getItem('mg-spot') === '1'; } catch (e) { dbg('ignore', e); }
+var spApi = null, spApiP = null, spCtl = null, spUri = '', spPlaying = false, spArtist = null, spBig = false, spWantPlay = false;
+function wdSpIds(n) { return (n && n.wd && n.wd.ids.P1902 || []).filter(function (x) { return /^[A-Za-z0-9]{22}$/.test(x); }); }
+function spIds(n) {
+  var ids = wdSpIds(n);
+  (n && n.spMb || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
+  return ids;
+}
+/* Seconde source : le lien Spotify de la fiche MusicBrainz, retrouvee par le lien Deezer de l'artiste (ensureMbid),
+   donc sans risque d'homonyme. Bien plus souvent renseigne que Wikidata pour les petites scenes (9 sur 21 contre 0
+   sur la carte de DICA). Une requete MusicBrainz de plus par fiche ouverte, gardee 30 jours. n.spMb : liste, vide = rien. */
+function ensureSpMb(n) {
+  if (n.spMb !== undefined) return Promise.resolve(n.spMb);
+  var c = cacheGet('spm', n.id);
+  if (c !== undefined) { n.spMb = c; return Promise.resolve(c); }
+  if (n.spMbP) return n.spMbP;
+  n.spMbP = ensureMbid(n).then(function (id) {
+    if (!id) return [];
+    return mbJson('https://musicbrainz.org/ws/2/artist/' + id + '?inc=url-rels&fmt=json').then(function (d) {
+      var out = [];
+      ((d && d.relations) || []).forEach(function (r) {
+        var m = r.url && /open\.spotify\.com\/artist\/([A-Za-z0-9]{22})/.exec(r.url.resource || '');
+        if (m && out.indexOf(m[1]) < 0) out.push(m[1]);
+      });
+      return out;
+    });
+  }).then(function (out) { n.spMb = out; n.spMbP = null; cacheSet('spm', n.id, out); return out; },
+    function (e) { dbg('musicbrainz spotify', e); n.spMbP = null; n.spMb = []; return []; });
+  return n.spMbP;
+}
+function hasSp(n) { return spIds(n).length > 0; }
+function spCoarse() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); }
+function ensureSpotifyId(n) {
+  var w = n.wd, ids = spIds(n);
+  if (!ids.length) return Promise.resolve(null);
+  if (n.spId !== undefined) return Promise.resolve(n.spId);
+  if (ids.length === 1) { n.spId = ids[0]; if (w) w.spBest = ids[0]; return Promise.resolve(ids[0]); }
+  var c = cacheGet('sp', n.id);
+  if (c !== undefined && ids.indexOf(c) >= 0) { n.spId = c; if (w) w.spBest = c; return Promise.resolve(c); }
+  if (n.spP) return n.spP;
+  n.spP = Promise.all(ids.slice(0, 4).map(function (id) {
+    return fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/artist/' + id))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return { id: id, name: d && d.title ? String(d.title) : '' }; }, function () { return { id: id, name: '' }; });
+  })).then(function (list) {
+    var want = normName(n.name), hit = list.filter(function (x) { return normName(x.name) === want; })[0];
+    var best = (hit || list.filter(function (x) { return x.name; })[0] || list[0]).id;
+    n.spId = best; if (w) w.spBest = best; n.spP = null; cacheSet('sp', n.id, best);
+    return best;
+  });
+  return n.spP;
+}
+function loadSpotifyApi() {
+  if (spApi) return Promise.resolve(spApi);
+  if (spApiP) return spApiP;
+  spApiP = new Promise(function (resolve, reject) {
+    window.onSpotifyIframeApiReady = function (api) { spApi = api; resolve(api); };
+    var s = document.createElement('script');
+    s.src = 'https://open.spotify.com/embed/iframe-api/v1'; s.async = true;
+    s.onerror = function () { spApiP = null; reject(new Error('Spotify')); };
+    document.head.appendChild(s);
+  });
+  return spApiP;
+}
+function spHeight() { return spBig ? 352 : 152; }
+function syncDock() {
+  var d = el('spdock'), on = !!spArtist, n = on ? byId.get(spArtist) : null;
+  d.hidden = !on;
+  document.body.classList.toggle('hasspot', on);
+  d.classList.toggle('big', spBig);
+  var f = el('spdockhost').querySelector('iframe');
+  if (f) f.style.height = spHeight() + 'px';
+  el('spbig').textContent = T(spBig ? 'Réduire' : 'Agrandir');
+  el('spname').textContent = n ? n.name : '';
+  el('spname').title = T('Ouvrir la fiche');
+  document.body.style.setProperty('--spdockh', (on ? d.offsetHeight : 0) + 'px');
+}
+function mountSpotify(id, play) {
+  var uri = 'spotify:artist:' + id;
+  spWantPlay = !!play;
+  if (spCtl) {
+    if (uri !== spUri) { spUri = uri; spPlaying = false; spCtl.loadUri(uri); }
+    else if (play && !spPlaying) { spWantPlay = false; spCtl.togglePlay(); }
+    return;
+  }
+  loadSpotifyApi().then(function (api) {
+    var host = document.createElement('div');
+    el('spdockhost').textContent = ''; el('spdockhost').appendChild(host);
+    spUri = uri; spPlaying = false;
+    api.createController(host, { uri: uri, width: '100%', height: spHeight() }, function (ctl) {
+      spCtl = ctl;
+      syncDock();
+      /* Lecture lancee des que le lecteur (ou le nouvel artiste charge) est pret. */
+      ctl.addListener('ready', function () { if (spWantPlay) { spWantPlay = false; ctl.play(); } });
+      /* Une seule musique a la fois : Spotify qui joue met l'extrait Deezer en pause. */
+      ctl.addListener('playback_update', function (e) {
+        var on = !!(e && e.data && !e.data.isPaused && e.data.position > 0);
+        if (on && !spPlaying && playing && !playing.paused) togglePause();
+        if (on !== spPlaying) { spPlaying = on; if (selected) renderSpot(selected); }
+      });
+    });
+  }, function (e) {
+    dbg('spotify', e);
+    el('spdockhost').textContent = T('Le lecteur Spotify ne se charge pas (bloqueur de contenu ?).');
+    syncDock();
+  });
+}
+function closeSpotify() {
+  if (spCtl) { try { spCtl.destroy(); } catch (e) { dbg('ignore', e); } }
+  spCtl = null; spUri = ''; spPlaying = false; spArtist = null; spWantPlay = false;
+  el('spdockhost').textContent = '';
+  syncDock();
+  if (selected) renderSpot(selected);
+}
+/* Telephone : l'identifiant doit etre connu au moment du toucher, sinon le navigateur bloque l'ouverture. */
+function spIdNow(n) { var ids = spIds(n); return n.spId || (ids.length === 1 ? ids[0] : null) || ids[0] || null; }
+function spListen(n) {
+  if (spCoarse()) {
+    var id = spIdNow(n);
+    if (id) window.open('https://open.spotify.com/artist/' + id, '_blank', 'noopener');
+    return;
+  }
+  if (spArtist === n.id && spCtl) { spCtl.togglePlay(); return; }
+  if (playing && !playing.paused) togglePause();
+  spArtist = n.id; syncDock();
+  ensureSpotifyId(n).then(function (id) {
+    if (!id) { closeSpotify(); return; }
+    if (spArtist === n.id) mountSpotify(id, true);
+  });
+}
+/* Et l'extrait Deezer qui demarre met Spotify en pause. */
+audio.addEventListener('play', function () { if (spCtl && spPlaying) { try { spCtl.pause(); } catch (e) { dbg('ignore', e); } } });
+function renderSpot(n) {
+  if (!wdSpIds(n).length && n.spMb === undefined) ensureSpMb(n).then(function (l) { if (l.length && selected === n) renderCard(); });
+  var has = hasSp(n), sp = spMode && has, b = el('alisten');
+  el('cspline').hidden = spMode || !has;
+  b.classList.toggle('spb', sp);
+  if (!sp) return;
+  if (spCoarse()) ensureSpotifyId(n);   /* pret pour le toucher suivant */
+  var label = spCoarse() ? T('Ouvrir Spotify') : (spArtist === n.id && spPlaying) ? T('Pause') : T('Écouter');
+  var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', LOGO['Spotify']); path.setAttribute('fill', 'currentColor');
+  svg.appendChild(path);
+  b.textContent = '';
+  b.append(svg, document.createTextNode(label));
+  b.title = T('Écouter avec Spotify');
+}
+function setSpMode(on) {
+  spMode = on;
+  el('spmode').checked = on;
+  try { localStorage.setItem('mg-spot', on ? '1' : '0'); } catch (e) { dbg('ignore', e); }
+  if (!on) closeSpotify();
+}
+el('spmode').checked = spMode;
+el('spmode').addEventListener('change', function (e) { setSpMode(e.target.checked); renderCard(); });
+el('aspot').addEventListener('click', function () {
+  setSpMode(true);
+  var n = selected;
+  if (n) { if (n.showTop) n.showTop = false; spListen(n); }
+  renderCard();
+});
+el('spbig').addEventListener('click', function () { spBig = !spBig; syncDock(); });
+el('spx').addEventListener('click', closeSpotify);
+el('spname').addEventListener('click', function () { var n = spArtist && byId.get(spArtist); if (n) select(n); });
+window.addEventListener('resize', function () { if (spArtist) syncDock(); });
+
 function renderOut(n) {
   var box = el('coutl'), q = encodeURIComponent(n.name), NS = 'http://www.w3.org/2000/svg';
   box.textContent = '';
@@ -343,6 +522,7 @@ function renderOut(n) {
   add('Deezer', 'https://www.deezer.com/artist/' + n.id, true);
   OUT.forEach(function (o) {
     var ex = n.wd && EXACT[o[0]] ? EXACT[o[0]](n.wd) : '';
+    if (!ex && o[0] === 'Spotify' && n.spMb && n.spMb.length) ex = 'https://open.spotify.com/artist/' + (n.spId || n.spMb[0]);
     add(o[0], ex || o[1] + q, false, !!ex);
   });
 }
@@ -965,6 +1145,7 @@ el('aexp').addEventListener('click', function () {
 el('alisten').addEventListener('click', function () {
   var n = selected;
   if (!n) return;
+  if (spMode && hasSp(n)) { spListen(n); return; }
   if (playing && playing.id === n.id) togglePause(); else togglePlay(n, 0);
 });
 el('atop').addEventListener('click', async function () {

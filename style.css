@@ -598,3 +598,34 @@ input[type=checkbox] { border-radius: 4px; border-color: var(--line2); }
 /* Boutons en pilule : jamais sur deux lignes dans la liste Mes ecoutes. */
 #mylist .mlf button, #mylist .mlx button, #mylist li .st button { flex: none; white-space: nowrap; }
 
+/* Ecouter avec Spotify : lecteur officiel ancre en bas a droite, le mini-lecteur Deezer monte au-dessus s'il joue aussi. */
+#spdock { position: absolute; right: 96px; bottom: 16px; z-index: 21; width: min(420px, calc(100% - 446px)); min-width: 320px;
+  padding: 4px 8px 8px; border-radius: 18px; border-color: var(--line); background: var(--surface); }
+#spdock[hidden] { display: none; }
+#spdock .sptop { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 2px 0 6px; }
+#spdock #spname { flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-size: 9.5px;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+#spdock #spname:hover { color: var(--ink); }
+#spdock #spbig { flex: none; font-size: 10.5px; color: var(--muted); }
+#spdock #spbig:hover { color: var(--accent); }
+#spdock .hx { flex: none; width: 24px; height: 24px; padding: 0; border: 0; font-size: 18px; line-height: 1; }
+#spdockhost { min-height: 152px; border-radius: 12px; overflow: hidden; color: var(--muted); font-size: 11px; }
+#spdock.big #spdockhost { min-height: 352px; }
+#spdockhost iframe { display: block; border: 0; border-radius: 12px; }
+body.hasspot #player { bottom: calc(var(--spdockh, 0px) + 24px); }
+body.hasspot #toast { bottom: calc(var(--spdockh, 0px) + 28px); }
+body.hasspot #xprog, body.hasspot #pathbar { bottom: calc(var(--spdockh, 0px) + 28px); }
+body.hasspot.hasplayer #xprog, body.hasspot.hasplayer #pathbar { bottom: calc(var(--spdockh, 0px) + 112px); }
+#card .actions button.spb { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#card .actions button.spb svg { width: 13px; height: 13px; flex: none; }
+#card .spline { margin: 8px 0 0; font-size: 11px; }
+#card .spline button.link { color: var(--muted); }
+#card .spline button.link:hover { color: var(--accent); }
+/* Lecteur agrandi et reglages ouverts : les reglages passent devant. */
+body.hasspot #panel[open] { z-index: 24; }
+#panel .pnote { margin: 2px 0 8px 28px; font-size: 10.5px; line-height: 1.4; color: var(--muted); }
+@media (max-width: 640px) {
+  #spdock { left: 8px; right: 8px; width: auto; min-width: 0; bottom: calc(var(--sheeth, 0px) + 8px); transition: bottom 0.22s ease; }
+  body.hasspot #player { bottom: calc(var(--sheeth, 0px) + var(--spdockh, 0px) + 16px); }
+}
+

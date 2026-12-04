@@ -302,8 +302,11 @@ function menuItems(n) {
   var lv = leaves(n);
   return [
     { label: T('Explorer'), disabled: n.expanded || n.loading, run: function () { expand(n); renderCard(); } },
-    { label: (playing && playing.id === n.id) ? (playing.paused ? T('Reprendre') : T('Pause')) : T('Écouter'),
-      run: function () { if (playing && playing.id === n.id) togglePause(); else togglePlay(n, 0); } },
+    spMode && hasSp(n)
+      ? { label: spCoarse() ? T('Ouvrir Spotify') : (spArtist === n.id && spPlaying) ? T('Pause') : T('Écouter avec Spotify'),
+        run: function () { spListen(n); } }
+      : { label: (playing && playing.id === n.id) ? (playing.paused ? T('Reprendre') : T('Pause')) : T('Écouter'),
+        run: function () { if (playing && playing.id === n.id) togglePause(); else togglePlay(n, 0); } },
     { label: T('Écouter ses voisins'), disabled: !neighboursByScore(n).length, run: function () { startTour(n); } },
     { label: T('Chemin vers…'), disabled: nodes.length < 2, run: function () { startPathPick(n); } },
     { label: T('Top {n} titres', { n: topN }),

@@ -16,7 +16,7 @@ window.addEventListener('unhandledrejection', function (e) { dbg('promesse rejet
 
 /* Cache local entre deux visites, par identifiant Deezer : fiche Wikidata (7 jours) et identifiant MusicBrainz (30 jours).
    Un seul objet dans localStorage, plafonne a 600 entrees (les plus anciennes partent) ; vide en cas de quota depasse. */
-var CACHE_KEY = 'mg-cache', CACHE_MAX = 600, CACHE_TTL = { wd: 7 * 864e5, mb: 30 * 864e5, ds2: 30 * 864e5, mg: 30 * 864e5, wp: 7 * 864e5 }, cacheObj = null, cacheTimer = null;
+var CACHE_KEY = 'mg-cache', CACHE_MAX = 600, CACHE_TTL = { wd: 7 * 864e5, mb: 30 * 864e5, ds2: 30 * 864e5, mg: 30 * 864e5, wp: 7 * 864e5, sp: 30 * 864e5, spm: 30 * 864e5 }, cacheObj = null, cacheTimer = null;
 function cacheLoad() {
   if (cacheObj) return cacheObj;
   try { cacheObj = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) { dbg('cache illisible', e); cacheObj = {}; }
