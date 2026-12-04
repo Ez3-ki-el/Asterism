@@ -8,7 +8,7 @@ EN = {
   /* page */
   'Cette page a besoin de JavaScript pour fonctionner.': 'This page needs JavaScript to work.',
   'Asterism : carte des artistes similaires (dig musical)': 'Asterism: map of similar artists (music digging)',
-  'Asterism est une carte interactive des artistes similaires. Cherche un artiste, ouvre sa fiche, explore ses voisins et écoute un extrait de 30 secondes : chaque clic dessine un peu plus la constellation. Pour essayer :': 'Asterism is an interactive map of similar artists. Search for an artist, open its card, explore its neighbours and listen to a 30-second preview: each click draws a little more of the constellation. To try:',
+  'Asterism est une carte interactive des artistes similaires. Cherche un artiste, ouvre sa fiche, explore ses voisins et écoute un extrait de 30 secondes : chaque clic dessine un peu plus la constellation.': 'Asterism is an interactive map of similar artists. Search for an artist, open its card, explore its neighbours and listen to a 30-second preview: each click draws a little more of the constellation.',
   'Surprends-moi': 'Surprise me',
   'Chercher un artiste': 'Search for an artist',
   'Asterism, retour à l\'accueil': 'Asterism, back to home',
