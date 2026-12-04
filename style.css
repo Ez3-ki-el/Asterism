@@ -123,6 +123,10 @@ input[type=checkbox]:checked { background: var(--accent); border-color: var(--ac
   align-items: flex-start; gap: 16px; pointer-events: none; padding-right: 24px; }
 #empty h1 { margin: 0; font: 400 clamp(40px, 7vw, 76px)/0.95 var(--serif); letter-spacing: -0.025em; }
 #empty p { margin: 0; color: var(--muted); max-width: 420px; }
+#empty p.def { margin-top: -6px; padding-left: 12px; border-left: 2px solid var(--accent); font: 300 13.5px/1.5 var(--serif); color: var(--ink); opacity: .85; }
+#empty p.def .hw { font-weight: 600; font-size: 16px; }
+#empty p.def .ph, #empty p.def .et { color: var(--muted); }
+#empty p.def .gr, #empty p.def .dom { font-style: italic; }
 #empty .chips { display: flex; flex-wrap: wrap; gap: 4px 18px; pointer-events: auto; }
 #empty[hidden], #card[hidden] { display: none; }
 
