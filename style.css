@@ -625,6 +625,9 @@ body.hasspot.hasplayer #xprog, body.hasspot.hasplayer #pathbar { bottom: calc(va
 #card .actions button.spb { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 #card .actions button.spb svg { width: 13px; height: 13px; flex: none; }
 #card .spline { margin: 8px 0 0; font-size: 11px; }
+#card .spcopy { margin: 4px 0 6px; text-align: right; font-size: 10.5px; }
+#card .spcopy button.link { color: var(--muted); }
+#card .spcopy button.link:hover { color: var(--accent); }
 #card .spline button.link { color: var(--muted); }
 #card .spline button.link:hover { color: var(--accent); }
 /* Lecteur agrandi et reglages ouverts : les reglages passent devant. */

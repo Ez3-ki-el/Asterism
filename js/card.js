@@ -68,7 +68,7 @@ function renderCard() {
   if (!n) { updateNow(); return; }
   /* Le top des titres est ouvert par defaut a la premiere ouverture de la fiche ; « Masquer » le referme pour cet artiste. */
   if (n.showTop === undefined) {
-    n.showTop = !spMode;   /* en mode Spotify, le lecteur Spotify remplace la liste des extraits Deezer */
+    n.showTop = !spMode || !!PROXY;   /* mode Spotify sans relais : le lecteur Spotify remplace la liste des extraits Deezer */
     if (n.showTop && n.tracks === undefined) loadTracks(n).then(function () { if (selected === n) renderCard(); });
   }
   card.classList.toggle('min', cardMin);
@@ -91,6 +91,7 @@ function renderCard() {
   var narrow = window.matchMedia('(max-width: 640px)').matches;
   el('atop').textContent = n.showTop ? (narrow ? T('Masquer') : T('Masquer le top')) : (narrow ? T('Top {n}', { n: topN }) : T('Top {n} titres', { n: topN }));
   renderTracks(n);
+  el('cspcopy').hidden = !(PROXY && n.showTop && n.tracks && n.tracks.some(function (t) { return t.dzId; }));
   renderLinks(n);
   renderOut(n);
   renderWd(n);
@@ -415,8 +416,8 @@ function syncDock() {
   if (tour) el('sptourn').textContent = T('Radio') + ' ' + (tour.i + 1) + '/' + tour.list.length;
   document.body.style.setProperty('--spdockh', (on ? d.offsetHeight : 0) + 'px');
 }
-function mountSpotify(id, play) {
-  var uri = 'spotify:artist:' + id;
+function mountSpotify(id, play) { mountSpotifyUri('spotify:artist:' + id, play); }
+function mountSpotifyUri(uri, play) {
   spWantPlay = !!play;
   if (spCtl) {
     if (uri !== spUri) { spUri = uri; spPlaying = false; spLast = null; spCtl.loadUri(uri); }
@@ -438,7 +439,7 @@ function mountSpotify(id, play) {
         if (!d || (d.playingURI && d.playingURI !== spUri)) return;   /* reste de l'artiste precedent */
         var on = !d.isPaused && d.position > 0;
         if (on && !spPlaying && playing && !playing.paused) togglePause();
-        if (on !== spPlaying) { spPlaying = on; if (selected) renderSpot(selected); }
+        if (on !== spPlaying) { spPlaying = on; if (selected) { renderSpot(selected); renderTracks(selected); } }
         spTrackEnd(d);
       });
     });
@@ -466,17 +467,40 @@ function spTrackEnd(d) {
    l'enregistrement par son ISRC, donc l'artiste exact, meme quand sa fiche ne porte pas le lien Deezer ; on lit ensuite
    le lien Spotify de cette fiche. Sur, mais modeste (2 profils de plus sur 13 artistes sans profil de la carte de DICA)
    et lent : jusqu'a 3 titres, une requete Deezer et une MusicBrainz chacun. n.spIsrc : liste, vide = rien. */
+async function proxyJson(path) {
+  var r = await fetch(PROXY + path);
+  if (!r.ok) throw new Error('relais ' + r.status);
+  return r.json();
+}
+/* Avec le relais : Spotify retrouve le titre qui porte l'ISRC, donc l'artiste exact. Sinon (aucun ISRC connu chez
+   Spotify), recherche par nom, gardee seulement si un seul artiste porte exactement ce nom. */
+async function spViaProxy(n, isrcs) {
+  var want = normName(n.name);
+  for (var i = 0; i < isrcs.length; i++) {
+    var d = await proxyJson('/sp/isrc?isrc=' + encodeURIComponent(isrcs[i]));
+    var a = (d.artists || []).filter(function (x) { return normName(x.name) === want; })[0];
+    if (a) return [a.id];
+  }
+  var s = await proxyJson('/sp/artist?q=' + encodeURIComponent(n.name));
+  var same = (s.artists || []).filter(function (x) { return normName(x.name) === want; });
+  return same.length === 1 ? [same[0].id] : [];
+}
 function ensureSpIsrc(n) {
+  var kind = PROXY ? 'spx' : 'spi';
   if (n.spIsrc !== undefined) return Promise.resolve(n.spIsrc);
-  var c = cacheGet('spi', n.id);
+  var c = cacheGet(kind, n.id);
   if (c !== undefined) { n.spIsrc = c; return Promise.resolve(c); }
   if (n.spIsrcP) return n.spIsrcP;
   n.spIsrcP = (async function () {
     var want = normName(n.name), top = await dz('/artist/' + n.id + '/top?limit=3');
-    var list = (top && top.data) || [];
-    for (var i = 0; i < list.length; i++) {
-      var tr = await dz('/track/' + list[i].id), isrc = tr && tr.isrc;
-      if (!isrc || !/^[A-Z0-9]{12}$/i.test(isrc)) continue;
+    var list = (top && top.data) || [], isrcs = [];
+    for (var j = 0; j < list.length; j++) {
+      var t = await dz('/track/' + list[j].id);
+      if (t && t.isrc && /^[A-Z0-9]{12}$/i.test(t.isrc)) isrcs.push(t.isrc);
+    }
+    if (PROXY) return spViaProxy(n, isrcs);
+    for (var i = 0; i < isrcs.length; i++) {
+      var isrc = isrcs[i];
       var r = await mbJson('https://musicbrainz.org/ws/2/isrc/' + isrc + '?inc=artist-credits&fmt=json');
       var mbid = null;
       ((r && r.recordings) || []).forEach(function (rec) {
@@ -493,7 +517,7 @@ function ensureSpIsrc(n) {
       return out;   /* artiste trouve : on s'arrete, avec ou sans lien Spotify */
     }
     return [];
-  })().then(function (out) { n.spIsrc = out; n.spIsrcP = null; cacheSet('spi', n.id, out); return out; },
+  })().then(function (out) { n.spIsrc = out; n.spIsrcP = null; cacheSet(kind, n.id, out); return out; },
     function (e) { dbg('isrc spotify', e); n.spIsrcP = null; n.spIsrcErr = Date.now(); return []; });
   return n.spIsrcP;
 }
@@ -511,6 +535,95 @@ function spTourPlay(n, id) {
   mountSpotify(id, true);
   if (selected === n) renderSpot(n);
 }
+/* Titre precis : l'ISRC du titre Deezer (fiche /track) donne, par le relais, le meme titre chez Spotify.
+   t.sp : identifiant Spotify du titre, null = introuvable chez Spotify. Garde 30 jours, par titre Deezer. */
+function spTracksOn(n) { return !!(spMode && PROXY && n.tracks && n.tracksSrc === 'deezer'); }
+function spTrackOf(t) {
+  if (t.sp !== undefined) return Promise.resolve(t.sp);
+  var c = cacheGet('spt', t.dzId);
+  if (c !== undefined) { t.sp = c; return Promise.resolve(c); }
+  if (t.spP) return t.spP;
+  t.spP = dz('/track/' + t.dzId).then(function (d) {
+    var isrc = d && d.isrc;
+    if (!isrc || !/^[A-Z0-9]{12}$/i.test(isrc)) return null;
+    return proxyJson('/sp/isrc?isrc=' + encodeURIComponent(isrc)).then(function (r) { return r.track || null; });
+  }).then(function (id) { t.sp = id; t.spP = null; cacheSet('spt', t.dzId, id); return id; },
+    function (e) { dbg('titre spotify', e); t.spP = null; return null; });
+  return t.spP;
+}
+function spPrefetchTracks(n) {
+  n.tracks.slice(0, topN).forEach(function (t) { if (t.dzId && t.sp === undefined) spTrackOf(t).then(function () { if (selected === n) renderTracks(n); }); });
+}
+function spPlayTrack(n, i) {
+  var t = n.tracks[i], uri = t.sp ? 'spotify:track:' + t.sp : '';
+  if (spCoarse()) {   /* telephone : le titre s'ouvre dans l'application */
+    if (t.sp) window.open('https://open.spotify.com/track/' + t.sp, '_blank', 'noopener');
+    else if (t.url) togglePlay(n, i);
+    return;
+  }
+  if (uri && spCtl && spUri === uri) { spCtl.togglePlay(); return; }
+  spTrackOf(t).then(function (id) {
+    if (selected !== n) return;
+    if (!id) { renderTracks(n); if (t.url) togglePlay(n, i); return; }   /* absent de Spotify : l'extrait Deezer */
+    if (playing) stopAudio();
+    spArtist = n.id; syncDock();
+    mountSpotifyUri('spotify:track:' + id, true);
+    renderSpot(n); renderTracks(n);
+  });
+}
+
+/* Copier pour Spotify : des liens de titres, un par ligne. Colles dans une playlist de l'application Spotify sur
+   ordinateur (Ctrl+V), ils s'y ajoutent tous. Pas besoin de connecter son compte au site. */
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(function () { return copyOld(text); });
+  return copyOld(text);
+}
+function copyOld(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { dbg('copie', e); }
+  ta.remove();
+  return ok ? Promise.resolve() : Promise.reject(new Error('copie'));
+}
+async function spCopy(tracks) {
+  var ids = [], miss = 0;
+  for (var i = 0; i < tracks.length; i++) {
+    toast(T('Recherche des titres sur Spotify : {i} sur {n}', { i: i + 1, n: tracks.length }), null, null, 60000);
+    var id = await spTrackOf(tracks[i]);
+    if (id && ids.indexOf(id) < 0) ids.push(id); else if (!id) miss++;
+  }
+  if (!ids.length) { toast(T('Aucun de ces titres n’est sur Spotify.')); return; }
+  var text = ids.map(function (x) { return 'https://open.spotify.com/track/' + x; }).join('\n');
+  var msg = T(ids.length > 1 ? '{n} titres prêts' : '{n} titre prêt', { n: ids.length }) + (miss ? ' (' + T('{m} introuvables', { m: miss }) + ')' : '');
+  /* La copie se fait au clic : sans geste du visiteur, certains navigateurs la refusent. */
+  toast(msg, T('Copier'), function () {
+    copyText(text).then(function () {
+      toast(T('Copié. Dans l’application Spotify sur ordinateur, ouvre une playlist et colle (Ctrl+V).'), null, null, 9000);
+    }, function () { toast(T('Copie refusée par le navigateur.')); });
+  }, 30000);
+}
+el('aspcopy').addEventListener('click', function () {
+  var n = selected;
+  if (n && n.tracks) spCopy(n.tracks.slice(0, topN).filter(function (t) { return t.dzId; }));
+});
+/* Mes ecoutes : le titre le plus ecoute de chaque artiste de la liste affichee. */
+async function spCopyMarked(ids) {
+  var tracks = [];
+  for (var i = 0; i < ids.length; i++) {
+    toast(T('Titres des artistes : {i} sur {n}', { i: i + 1, n: ids.length }), null, null, 60000);
+    var n = byId.get(+ids[i]) || byId.get(ids[i]), t = null;
+    if (n && n.tracks && n.tracksSrc === 'deezer') t = n.tracks[0];
+    else {
+      try { var d = await dz('/artist/' + ids[i] + '/top?limit=1'); var x = d && d.data && d.data[0]; if (x) t = { dzId: x.id }; }
+      catch (e) { dbg('top', e); }
+    }
+    if (t && t.dzId) tracks.push(t);
+  }
+  if (tracks.length) spCopy(tracks); else toast(T('Aucun de ces titres n’est sur Spotify.'));
+}
+
 function closeSpotify() {
   if (spCtl) { try { spCtl.destroy(); } catch (e) { dbg('ignore', e); } }
   spCtl = null; spUri = ''; spPlaying = false; spArtist = null; spWantPlay = false;
@@ -654,18 +767,23 @@ function renderTracks(n) {
   ol.textContent = '';
   ol.hidden = !(n.showTop && n.tracks);
   if (ol.hidden) return;
+  var spt = spTracksOn(n);
   n.tracks.slice(0, topN).forEach(function (t, i) {
     var li = document.createElement('li');
-    var on = playing && playing.id === n.id && playing.idx === i;
+    var spOn = spt && t.sp && spUri === 'spotify:track:' + t.sp;
+    var on = spt ? spOn : (playing && playing.id === n.id && playing.idx === i);
     if (on) li.className = 'on';
     var num = document.createElement('span'); num.className = 'num'; num.textContent = i + 1;
     var title = document.createElement('span'); title.className = 't'; title.textContent = t.title;
     var act = document.createElement('span'); act.className = 'act';
-    act.textContent = !t.url ? '' : (on && !playing.paused) ? T('Pause') : T('Lire');
+    var playable = t.url || (spt && t.dzId && t.sp !== null);
+    act.textContent = !playable ? '' : spt ? ((spOn && spPlaying) ? T('Pause') : T('Lire')) : (on && !playing.paused) ? T('Pause') : T('Lire');
     li.append(num, title, act);
-    if (t.url) li.addEventListener('click', function () { togglePlay(n, i); }); else li.classList.add('off');
+    if (playable) li.addEventListener('click', function () { if (spt && t.dzId) spPlayTrack(n, i); else togglePlay(n, i); });
+    else li.classList.add('off');
     ol.appendChild(li);
   });
+  if (spt && spCoarse()) spPrefetchTracks(n);   /* telephone : identifiants prets avant le toucher */
 }
 
 /* Encart du lecteur : affiche ce qui joue, quel que soit l'artiste selectionne. L'ecoute au survol n'y apparait pas. */
@@ -1081,7 +1199,14 @@ function renderMyList() {
   var note = document.createElement('span'); note.textContent = T('Gardé dans ce navigateur uniquement.');
   var ex = document.createElement('button'); ex.type = 'button'; ex.textContent = T('Exporter en texte');
   ex.disabled = !ids.length; ex.addEventListener('click', exportMarks);
-  foot.append(note, ex); box.appendChild(foot);
+  foot.append(note, ex);
+  if (PROXY) {
+    var cp = document.createElement('button'); cp.type = 'button'; cp.textContent = T('Copier pour Spotify');
+    cp.title = T('Le titre le plus écouté de chaque artiste affiché, en liens Spotify à coller dans une playlist');
+    cp.disabled = !shown.length; cp.addEventListener('click', function () { spCopyMarked(shown); });
+    foot.appendChild(cp);
+  }
+  box.appendChild(foot);
 }
 el('mylistbtn').addEventListener('click', openMyList);
 updateMyCount();
@@ -1123,7 +1248,7 @@ async function loadTracks(n) {
   var list;
   try {
     var d = await dz('/artist/' + n.id + '/top?limit=' + TOP_MAX);
-    list = (d.data || []).map(function (t) { return { title: t.title, url: t.preview || '' }; });
+    list = (d.data || []).map(function (t) { return { title: t.title, url: t.preview || '', dzId: t.id }; });
   } catch (e) {
     toast(T('Erreur Deezer : {m}', { m: T(e.message) }));
     return null;
