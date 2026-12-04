@@ -16,7 +16,7 @@ window.addEventListener('unhandledrejection', function (e) { dbg('promesse rejet
 
 /* Cache local entre deux visites, par identifiant Deezer : fiche Wikidata (7 jours) et identifiant MusicBrainz (30 jours).
    Un seul objet dans localStorage, plafonne a 600 entrees (les plus anciennes partent) ; vide en cas de quota depasse. */
-/* Relais avec cles (worker/asterism-proxy.js, Cloudflare Worker) : Spotify par ISRC et Discogs. Vide = desactive,
+/* Relais avec cles (worker/asterism-proxy.js, Cloudflare Worker) : Spotify (ISRC, UPC, nom). Vide = desactive,
    le site se contente des sources sans cle. Pour essayer une adresse sans publier : localStorage mg-proxy. */
 var PROXY = 'https://asterism-proxy.guigner-f.workers.dev';
 try { PROXY = (localStorage.getItem('mg-proxy') || PROXY).replace(/\/+$/, ''); } catch (e) { /* stockage refuse */ }
@@ -316,8 +316,8 @@ async function dgJson(url) {
   var wait = Math.max(0, dgNext - Date.now());
   dgNext = Date.now() + wait + 2600;
   if (wait) await new Promise(function (r) { setTimeout(r, wait); });
-  /* Discogs exige un jeton depuis decembre 2026. Le relais sait le joindre (/dg/), mais Discogs repond 429 a toutes les
-     requetes venues de Cloudflare (adresses partagees) : on ne s'en sert pas tant que ca dure. */
+  /* Discogs exige un jeton depuis decembre 2026, et repond 429 a toutes les requetes venues de Cloudflare (adresses
+     partagees) : le relais ne le joint donc pas (route /dg/ retiree le 05/12/2026). */
   var resp = await fetch(url);
   if (resp.status === 429) { dgNext = Date.now() + 30000; throw new Error('Discogs 429'); }
   if (!resp.ok) throw new Error('Discogs ' + resp.status);

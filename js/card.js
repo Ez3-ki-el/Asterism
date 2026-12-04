@@ -626,7 +626,17 @@ function spOfferCopy(ids, miss) {
     copyText(text).then(function () {
       toast(T('Copié. Dans l’application Spotify sur ordinateur, ouvre une playlist et colle (Ctrl+V).'), null, null, 9000);
     }, function () { toast(T('Copie refusée par le navigateur.')); });
-  }, 30000);
+  }, 12000);
+  /* Le message s'efface aussi au premier clic ailleurs : il ne reste pas devant le lecteur. */
+  var t = el('toast');
+  setTimeout(function () {
+    document.addEventListener('pointerdown', function off(e) {
+      var mine = !t.hidden && t.firstChild && t.firstChild.nodeValue === msg;
+      if (mine && t.contains(e.target)) return;
+      document.removeEventListener('pointerdown', off, true);
+      if (mine) hideToast();
+    }, true);
+  }, 0);
 }
 el('aspcopy').addEventListener('click', function () {
   var n = selected;

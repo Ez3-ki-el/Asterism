@@ -1,14 +1,14 @@
 /* Asterism : petit relais (Cloudflare Worker) qui garde les cles hors du site public.
    A coller tel quel dans l'editeur du Worker (Cloudflare > Workers & Pages > le Worker > Modifier le code).
-   Variables a declarer dans Parametres > Variables et secrets (type Secret pour les trois) :
+   Variables a declarer dans Parametres > Variables et secrets (type Secret pour les deux) :
      SPOTIFY_ID, SPOTIFY_SECRET : application du tableau de bord developpeur Spotify
-     DISCOGS_TOKEN              : jeton personnel Discogs (Parametres > Developpeurs)
    Points d'entree, tous en GET :
      /sp/isrc?isrc=FRX202312345   titre Spotify portant cet ISRC : { track, name, artists: [{ id, name }] } ou { track: null }
      /sp/upc?upc=3701478106993    album Spotify portant ce code UPC : { album, name, artists } ou { album: null }
      /sp/artist?q=Moldetek        artistes Spotify de ce nom (5 au plus) : { artists: [{ id, name, followers }] }
-     /dg/<chemin Discogs>?...     relais vers api.discogs.com, limite a database/search, artists/ et releases/
-   Seuls le site publie et le serveur local de test peuvent l'appeler (en-tete Origin). Les reponses sont gardees
+   Seuls le site publie et le serveur local de test peuvent l'appeler (en-tete Origin). Un script peut imiter cet
+   en-tete : le relais ne donne donc acces qu'au catalogue public de Spotify, jamais a un compte. La route Discogs
+   (jeton personnel) a ete retiree le 05/12/2026 : inutilisee, elle exposait le jeton a un usage abusif. Les reponses sont gardees
    7 jours dans le cache de Cloudflare pour menager les quotas. Aucune donnee de visiteur n'est stockee. */
 
 const ORIGINS = ['https://ez3-ki-el.github.io', 'http://localhost:8765'];
@@ -72,16 +72,6 @@ async function handle(url, env, origin) {
     const d = await spotify(env, '/search?type=artist&limit=5&q=' + encodeURIComponent(q));
     const list = (d.artists && d.artists.items) || [];
     return json({ artists: list.map(a => ({ id: a.id, name: a.name, followers: a.followers ? a.followers.total : null })) }, 200, origin, true);
-  }
-  if (p.startsWith('/dg/')) {
-    const rest = p.slice(4);
-    if (!/^(database\/search|artists\/\d+(\/releases)?|releases\/\d+)$/.test(rest)) return json({ error: 'chemin' }, 400, origin);
-    const r = await fetch('https://api.discogs.com/' + rest + url.search, {
-      headers: { 'Authorization': 'Discogs token=' + env.DISCOGS_TOKEN, 'User-Agent': 'AsterismProxy/1.0' }
-    });
-    const body = await r.text();
-    return new Response(body, { status: r.status, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': r.ok ? 'public, max-age=' + CACHE_S : 'no-store' }, cors(origin)) });
   }
   return json({ error: 'inconnu' }, 404, origin);
 }
