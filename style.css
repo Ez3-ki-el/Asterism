@@ -403,7 +403,7 @@ button:disabled:hover { border-color: var(--line2); }
 #q { height: 44px; padding: 0 16px 0 40px; border: 1px solid var(--line); border-radius: 22px; font-size: 17px;
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='%238d8a83' stroke-width='1.4'/%3E%3Cpath d='M11 11l3.5 3.5' stroke='%238d8a83' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat 15px 50% / 16px 16px; }
 #q:focus { border-color: var(--accent); }
-#surprise, #mylistbtn { height: 44px; padding: 0 16px; margin-bottom: 0; font-size: 12px; }
+#surprise, #mylistbtn { height: 44px; padding: 0 16px; margin-bottom: 0; font-size: 12px; background: var(--surface); }   /* fond plein : la carte ne transparait pas */
 #results { margin-top: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 #results li:hover, #results li.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
 #results img { border-radius: 6px; }
@@ -442,7 +442,7 @@ input[type=checkbox] { border-radius: 4px; border-color: var(--line2); }
 
 #tools button { flex: none; border-radius: 50%; background: var(--surface); border-color: var(--line2); }
 #tools button:hover { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); color: var(--ink); }
-#menu { border-color: var(--line2); border-radius: 12px; overflow: hidden; padding: 6px 0; }
+#menu { border-color: var(--line2); border-radius: 12px; overflow: hidden; padding: 6px 0; z-index: 26; }   /* devant le lecteur, quelle que soit la largeur */
 #menu li:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
 #ntip, #ltip { background: var(--surface); border-color: var(--line2); border-radius: 10px; }
 #toast, #help, #mylist { border-color: var(--line2); }

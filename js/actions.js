@@ -366,10 +366,11 @@ canvas.addEventListener('pointerdown', function (e) {
   cancelLP();
   if (e.pointerType !== 'touch' || !e.isPrimary) return;
   lpStart = [e.clientX, e.clientY];
+  var lpNode = nodeAt(evPos(e));   /* l'artiste sous le doigt au debut de l'appui : la carte peut bouger pendant l'attente */
   lpTimer = setTimeout(function () {
     lpTimer = null;
     if (!menu.hidden || pinching(400)) return;
-    var n = nodeAt(evPos(e));
+    var n = lpNode;
     if (n) select(n);
     showMenu(menuItems(n), lpStart[0], lpStart[1]);
   }, 550);
