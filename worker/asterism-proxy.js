@@ -1,14 +1,19 @@
 /* Asterism : petit relais (Cloudflare Worker) qui garde les cles hors du site public.
    A coller tel quel dans l'editeur du Worker (Cloudflare > Workers & Pages > le Worker > Modifier le code).
-   Variables a declarer dans Parametres > Variables et secrets (type Secret pour les deux) :
+   Variables a declarer dans Parametres > Variables et secrets (type Secret) :
      SPOTIFY_ID, SPOTIFY_SECRET : application du tableau de bord developpeur Spotify
+     DISCOGS_SHARED             : jeton d'un compte Discogs DEDIE et vide (facultatif, voir /dg/key)
    Points d'entree, tous en GET :
      /sp/isrc?isrc=FRX202312345   titre Spotify portant cet ISRC : { track, name, artists: [{ id, name }] } ou { track: null }
      /sp/upc?upc=3701478106993    album Spotify portant ce code UPC : { album, name, artists } ou { album: null }
      /sp/artist?q=Moldetek        artistes Spotify de ce nom (5 au plus) : { artists: [{ id, name, followers }] }
+     /dg/key                      jeton Discogs partage, legerement brouille : { k } ou { k: null }
    Seuls le site publie et le serveur local de test peuvent l'appeler (en-tete Origin). Un script peut imiter cet
    en-tete : le relais ne donne donc acces qu'au catalogue public de Spotify, jamais a un compte. La route Discogs
-   (jeton personnel) a ete retiree le 05/12/2026 : inutilisee, elle exposait le jeton a un usage abusif. Les reponses sont gardees
+   (jeton personnel) a ete retiree le 05/12/2026 : Discogs repond 429 a tout ce qui vient de Cloudflare.
+   /dg/key donne donc au navigateur un jeton partage, qui appelle Discogs lui-meme (limite comptee par visiteur). Ce
+   jeton est de fait public (brouille, pas chiffre) : il doit venir d'un compte Discogs dedie et vide. Le changer ou le
+   supprimer ici suffit, sans republier le site. Les reponses sont gardees
    7 jours dans le cache de Cloudflare pour menager les quotas. Aucune donnee de visiteur n'est stockee. */
 
 const ORIGINS = ['https://ez3-ki-el.github.io', 'http://localhost:8765'];
@@ -65,6 +70,11 @@ async function handle(url, env, origin) {
     const d = await spotify(env, '/search?type=album&limit=1&q=' + encodeURIComponent('upc:' + upc));
     const a = d.albums && d.albums.items && d.albums.items[0];
     return json(a ? { album: a.id, name: a.name, artists: a.artists.map(x => ({ id: x.id, name: x.name })) } : { album: null }, 200, origin, true);
+  }
+  if (p === '/dg/key') {
+    const t = env.DISCOGS_SHARED || '';
+    /* Brouillage : chaine inversee puis base64, pour qu'il n'apparaisse pas tel quel. Pas une protection. */
+    return json({ k: t ? btoa(t.split('').reverse().join('')) : null }, 200, origin);
   }
   if (p === '/sp/artist') {
     const q = (url.searchParams.get('q') || '').slice(0, 100);

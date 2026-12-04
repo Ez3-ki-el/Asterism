@@ -312,22 +312,31 @@ function projLine(r) {
    Discogs exige un jeton depuis decembre 2026. Le visiteur colle le sien dans Reglages (cle mg-dgtoken, jamais publie) ;
    le navigateur appelle Discogs directement, la limite (60 requetes par minute avec jeton) compte par visiteur. Par le
    relais Cloudflare, Discogs repond 429 a tout (adresses partagees) : route /dg/ retiree le 05/12/2026.
+   Sans jeton personnel, le relais fournit un jeton partage (/dg/key, compte Discogs dedie et vide), demande une fois.
    Sans jeton, ou jeton refuse, aucune requete : les styles deja en cache (30 jours, n.ds, null = rien trouve) restent. */
-var DG_TOKEN = '', dgOff = false, dgNext = 0;
+var DG_TOKEN = '', dgOff = false, dgNext = 0, dgSharedP = null;
 try { DG_TOKEN = localStorage.getItem('mg-dgtoken') || ''; } catch (e) { /* stockage refuse */ }
+function dgShared() {
+  if (!dgSharedP) {
+    dgSharedP = !PROXY ? Promise.resolve('') : fetch(PROXY + '/dg/key').then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) { return d && d.k ? atob(d.k).split('').reverse().join('') : ''; }, function () { return ''; });
+  }
+  return dgSharedP;
+}
 async function dgJson(url) {
-  if (!DG_TOKEN || dgOff) throw new Error('Discogs sans jeton');
+  var tok = DG_TOKEN || await dgShared();
+  if (!tok || dgOff) throw new Error('Discogs sans jeton');
   var wait = Math.max(0, dgNext - Date.now());
   dgNext = Date.now() + wait + 1100;
   if (wait) await new Promise(function (r) { setTimeout(r, wait); });
   /* Un jeton refuse revient en 401 sans en-tete CORS : le navigateur n'y voit qu'un echec reseau. Les deux cas
      coupent Discogs jusqu'au prochain chargement (ou a la saisie d'un autre jeton). */
   var resp;
-  try { resp = await fetch(url, { headers: { 'Authorization': 'Discogs token=' + DG_TOKEN } }); }
+  try { resp = await fetch(url, { headers: { 'Authorization': 'Discogs token=' + tok } }); }
   catch (e) { resp = { status: 401 }; }
   if (resp.status === 401 || resp.status === 403) {
     dgOff = true;
-    if (typeof dgShowState === 'function') dgShowState('bad');
+    if (DG_TOKEN && typeof dgShowState === 'function') dgShowState('bad');
     throw new Error('Discogs ' + resp.status);
   }
   if (resp.status === 429) { dgNext = Date.now() + 30000; throw new Error('Discogs 429'); }

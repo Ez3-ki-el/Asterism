@@ -160,7 +160,7 @@ EN = {
   'Glisser pour déplacer la fiche, double-clic pour la replacer': 'Drag to move the card, double-click to put it back',
   'Jeton Discogs (styles)': 'Discogs token (styles)',
   'Coller le jeton ici': 'Paste the token here',
-  'Gardé dans ce navigateur seulement. À créer sur un compte Discogs dédié : Settings > Developers.': 'Kept in this browser only. Create it on a dedicated Discogs account: Settings > Developers.',
+  'Facultatif : le site en fournit un. Le tien reste dans ce navigateur seulement ; à créer sur un compte Discogs dédié : Settings > Developers.': 'Optional: the site provides one. Yours stays in this browser only; create it on a dedicated Discogs account: Settings > Developers.',
   'Jeton accepté (compte {u}).': 'Token accepted (account {u}).',
   'Jeton refusé ou Discogs injoignable. Jeton gardé ; recharge la page pour réessayer.': 'Token refused or Discogs unreachable. Token kept; reload the page to try again.',
   'Copier pour Spotify les titres de la radio': 'Copy the radio tracks for Spotify',
