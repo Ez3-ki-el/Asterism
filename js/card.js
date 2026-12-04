@@ -339,7 +339,7 @@ var spApi = null, spApiP = null, spCtl = null, spUri = '', spPlaying = false, sp
 function wdSpIds(n) { return (n && n.wd && n.wd.ids.P1902 || []).filter(function (x) { return /^[A-Za-z0-9]{22}$/.test(x); }); }
 function spIds(n) {
   var ids = wdSpIds(n);
-  (n && n.spMb || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
+  (n && n.spMb || []).concat(n && n.spIsrc || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
   return ids;
 }
 /* Seconde source : le lien Spotify de la fiche MusicBrainz, retrouvee par le lien Deezer de l'artiste (ensureMbid),
@@ -462,10 +462,46 @@ function spTrackEnd(d) {
     tourGo(1);
   }
 }
+/* Troisieme source, en mode Spotify seulement : les codes ISRC des titres Deezer de l'artiste. MusicBrainz retrouve
+   l'enregistrement par son ISRC, donc l'artiste exact, meme quand sa fiche ne porte pas le lien Deezer ; on lit ensuite
+   le lien Spotify de cette fiche. Sur, mais modeste (2 profils de plus sur 13 artistes sans profil de la carte de DICA)
+   et lent : jusqu'a 3 titres, une requete Deezer et une MusicBrainz chacun. n.spIsrc : liste, vide = rien. */
+function ensureSpIsrc(n) {
+  if (n.spIsrc !== undefined) return Promise.resolve(n.spIsrc);
+  var c = cacheGet('spi', n.id);
+  if (c !== undefined) { n.spIsrc = c; return Promise.resolve(c); }
+  if (n.spIsrcP) return n.spIsrcP;
+  n.spIsrcP = (async function () {
+    var want = normName(n.name), top = await dz('/artist/' + n.id + '/top?limit=3');
+    var list = (top && top.data) || [];
+    for (var i = 0; i < list.length; i++) {
+      var tr = await dz('/track/' + list[i].id), isrc = tr && tr.isrc;
+      if (!isrc || !/^[A-Z0-9]{12}$/i.test(isrc)) continue;
+      var r = await mbJson('https://musicbrainz.org/ws/2/isrc/' + isrc + '?inc=artist-credits&fmt=json');
+      var mbid = null;
+      ((r && r.recordings) || []).forEach(function (rec) {
+        (rec['artist-credit'] || []).forEach(function (ac) {
+          if (!mbid && ac.artist && (normName(ac.artist.name) === want || normName(ac.name) === want)) mbid = ac.artist.id;
+        });
+      });
+      if (!mbid) continue;
+      var d = await mbJson('https://musicbrainz.org/ws/2/artist/' + mbid + '?inc=url-rels&fmt=json'), out = [];
+      ((d && d.relations) || []).forEach(function (x) {
+        var m = x.url && /open\.spotify\.com\/artist\/([A-Za-z0-9]{22})/.exec(x.url.resource || '');
+        if (m && out.indexOf(m[1]) < 0) out.push(m[1]);
+      });
+      return out;   /* artiste trouve : on s'arrete, avec ou sans lien Spotify */
+    }
+    return [];
+  })().then(function (out) { n.spIsrc = out; n.spIsrcP = null; cacheSet('spi', n.id, out); return out; },
+    function (e) { dbg('isrc spotify', e); n.spIsrcP = null; n.spIsrcErr = Date.now(); return []; });
+  return n.spIsrcP;
+}
 /* Identifiant Spotify d'un voisin de la radio : Wikidata (attendu), sinon MusicBrainz. null = pas de profil connu. */
 function spResolve(n) {
   return ensureWd(n).catch(function () { return null; })
     .then(function () { return wdSpIds(n).length ? null : ensureSpMb(n); })
+    .then(function () { return hasSp(n) ? null : ensureSpIsrc(n); })
     .then(function () { return hasSp(n) ? ensureSpotifyId(n) : null; })
     .catch(function (e) { dbg('spotify', e); return null; });
 }
@@ -502,6 +538,8 @@ function spListen(n) {
 audio.addEventListener('play', function () { if (spCtl && spPlaying) { try { spCtl.pause(); } catch (e) { dbg('ignore', e); } } });
 function renderSpot(n) {
   if (!wdSpIds(n).length && n.spMb === undefined && !(n.spMbErr > Date.now() - 30000)) ensureSpMb(n).then(function (l) { if (l.length && selected === n) renderCard(); });
+  else if (spMode && n.wd !== undefined && !hasSp(n) && n.spMb !== undefined && n.spIsrc === undefined && !(n.spIsrcErr > Date.now() - 30000))
+    ensureSpIsrc(n).then(function (l) { if (l.length && selected === n) renderCard(); });
   var has = hasSp(n), sp = spMode && has, b = el('alisten');
   el('cspline').hidden = spMode || !has;
   b.classList.toggle('spb', sp);
@@ -559,7 +597,7 @@ function renderOut(n) {
   add('Deezer', 'https://www.deezer.com/artist/' + n.id, true);
   OUT.forEach(function (o) {
     var ex = n.wd && EXACT[o[0]] ? EXACT[o[0]](n.wd) : '';
-    if (!ex && o[0] === 'Spotify' && n.spMb && n.spMb.length) ex = 'https://open.spotify.com/artist/' + (n.spId || n.spMb[0]);
+    if (!ex && o[0] === 'Spotify' && hasSp(n)) ex = 'https://open.spotify.com/artist/' + spIdNow(n);
     add(o[0], ex || o[1] + q, false, !!ex);
   });
 }
